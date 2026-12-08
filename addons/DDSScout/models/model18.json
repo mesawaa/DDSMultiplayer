@@ -1,0 +1,5 @@
+{"version":1,"name":"model18","pieces":[
+{"sy":4.59497,"sz":4.59497,"pitch":0,"mesh":"/Game/Billboards/Meshes/SM_PosterPoleTallJr.SM_PosterPoleTallJr","solid":true,"yaw":285,"kind":"mesh","sx":4.59497,"roll":0,"y":-0.02,"x":0,"z":39.3},
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/Billboards/Meshes/SM_BulletinPanelLg.SM_BulletinPanelLg","solid":true,"yaw":293,"kind":"mesh","sx":1,"roll":0,"y":27.32,"x":56.53,"z":1081.14},
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/Billboards/Meshes/SM_BulletinPanelLg.SM_BulletinPanelLg","solid":true,"yaw":98,"kind":"mesh","sx":1,"roll":0,"y":-18.92,"x":-81.31,"z":1082.2}
+]}

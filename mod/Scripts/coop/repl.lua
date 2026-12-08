@@ -178,15 +178,50 @@ end
 -- only sets the fields the text names, so a struct that held something kept its old array:
 -- a jar another player had emptied still held its drug here, at 0 g. So the arrays the text
 -- does not name are emptied first (also those of structs inside the struct).
+--
+-- The fields a struct's text "(A=1,B=(X=2,Y=(3,4)),C="a,b")" names itself: name -> the
+-- text of its value. Only the struct's own fields count: a name inside a field's value (a
+-- struct in the struct, a string) is not one of them, nor is a field whose name merely
+-- ends like another's ("Mix=" in "SubMix=").
+local function structFields(text)
+    local out = {}
+    if type(text) ~= "string" or text:sub(1, 1) ~= "(" then return out end
+    local depth, inQuote, start = 0, false, 2
+    local i, n = 2, #text
+    local function field(to)
+        local name, value = text:sub(start, to):match("^%s*([^=]+)=(.*)$")
+        if name then out[name] = value end
+    end
+    while i <= n do
+        local c = text:sub(i, i)
+        if inQuote then
+            if c == "\\" then i = i + 1 elseif c == '"' then inQuote = false end
+        elseif c == '"' then
+            inQuote = true
+        elseif c == "(" then
+            depth = depth + 1
+        elseif c == ")" then
+            if depth == 0 then break end      -- the end of this struct
+            depth = depth - 1
+        elseif c == "," and depth == 0 then
+            field(i - 1)
+            start = i + 1
+        end
+        i = i + 1
+    end
+    field(i - 1)
+    return out
+end
+
 local function clearUnnamedArrays(struct, value, text)
+    local named = structFields(text)
     struct:ForEachProperty(function(p)
         local name = p:GetFName():ToString()
         local t = typeName(p)
-        local at = text:find(name .. "=", 1, true)
-        if t == "ArrayProperty" and not at then
+        local inner = named[name]
+        if t == "ArrayProperty" and inner == nil then
             pcall(function() value[name]:Empty() end)
-        elseif t == "StructProperty" and at then
-            local inner = text:sub(at + #name + 1)
+        elseif t == "StructProperty" and inner ~= nil then
             pcall(clearUnnamedArrays, p:GetStruct(), value[name], inner)
         end
     end)

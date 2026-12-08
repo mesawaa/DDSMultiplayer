@@ -1044,6 +1044,34 @@ local function clearWall(g, sh)
     return true
 end
 
+-- The game takes any surface of its "outer wall" kind for a wall, drawn or not: the unseen
+-- walls that close a border, an unseen blocker in a doorway. What stands behind the marker
+-- is looked at; something that is not drawn stops being a wall for the game (its surface is
+-- given the engine's plain kind), and the game takes its marker away on its next look.
+local PLAIN_KIND = "/Engine/EngineMaterials/DefaultPhysicalMaterial.DefaultPhysicalMaterial"
+local function drawn(c)
+    local hid = false
+    pcall(function() hid = c.bHiddenInGame == true or c.bVisible == false end)
+    if not hid then pcall(function() hid = c:GetOwner().bHidden == true end) end
+    return not hid
+end
+local function unseenWall(g)
+    sysLib = sysLib or StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+    local l, f = g:K2_GetActorLocation(), g.Arrow:GetForwardVector()
+    local from = { X = l.X + f.X * 5, Y = l.Y + f.Y * 5, Z = l.Z + f.Z * 5 }
+    local hit = {}
+    local yes = sysLib:LineTraceSingle(g, from, { X = from.X - f.X * 10, Y = from.Y - f.Y * 10, Z = from.Z - f.Z * 10 }, 1, false, {}, 0, hit, true,
+        { R = 1, G = 0, B = 0, A = 1 }, { R = 0, G = 1, B = 0, A = 1 }, 0)
+    if yes ~= true then return false end
+    local c = hit.Component:Get()
+    if not valid(c) or drawn(c) then return false end
+    local plain = asset(PLAIN_KIND)
+    if not plain then return false end
+    c:SetPhysMaterialOverride(plain)
+    Tags.stats.unseen = (Tags.stats.unseen or 0) + 1
+    return true
+end
+
 -- Sprays left in all the cans the player carries.
 local function sprayUses(player)
     local n = 0
@@ -1189,6 +1217,16 @@ Core.onTick(function()
     end
     if row and row.gizmo ~= g:GetAddress() then row = nil end
     local now = os.clock()
+    if now - (spray.seenAt or 0) > 0.1 then
+        spray.seenAt = now
+        local fine, unseen = pcall(unseenWall, g)
+        if fine and unseen then
+            -- (nothing is offered on it: the game's marker goes with its next look)
+            if row then pcall(function() row.column:SetVisibility(1) end) row.hidden = true end
+            spray.on = false
+            return
+        end
+    end
     if not spray.on or now - spray.at > 0.25 then
         spray.at = now
         spray.uses = sprayUses(player)

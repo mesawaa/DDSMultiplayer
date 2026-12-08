@@ -50,10 +50,12 @@ Music.LEVEL = 0.5
 local DEFAULT_VOLUME = 0.35
 
 local CLUB = "PLAYLIST-BALLENA"
+local KOW, KOW_SLOT = "PLAYLIST-KOWLOON", "aKOWLOONOWN"
 -- The game's music areas, named as Shady Comm names the places, with how many tracks of
 -- the game's each has (PlaylistDatabase), and the folder names that mean them. The game has
 -- one music area for the old town (West and East) and one for the three parts of deadtown;
--- the Eastern slums have none.
+-- the Eastern slums have none. `ids`: the playlists of the game that are this one area (the
+-- Bends' two zones have a playlist each and are one list here).
 Music.AREAS = {
     { id = "PLAYLIST-EASTOLD", name = "OLD TOWN", games = 10, folders = { "Old town", "West old town", "East old town", "Oldtown" } },
     { id = "PLAYLIST-TWOTOWERS", name = "TWO TOWERS", games = 13, folders = { "Two towers" } },
@@ -64,14 +66,36 @@ Music.AREAS = {
     { id = "PLAYLIST-BLOCKS", name = "TOWER BLOCKS", games = 9, folders = { "Tower blocks", "Blocks" } },
     { id = "PLAYLIST-COMMUNE", name = "COMMUNE", games = 6, folders = { "Commune" } },
     { id = "PLAYLIST-FANCYHILL", name = "FANCY HILL", games = 5, folders = { "Fancy hill" } },
+    -- (the Bends, when that sector is there: coop/bends.lua; the old town's tracks)
+    { id = "PLAYLIST-BENDS", ids = { "PLAYLIST-BENDS-S", "PLAYLIST-BENDS-N" }, name = "THE BENDS", games = 10, folders = { "The bends", "Bends", "South bends", "North bends" } },
+    -- (the Kowloon addon's city, when it is there: its own playlist of the old town's tracks)
+    { id = "PLAYLIST-KOWLOON", name = "KOWLOON", games = 10, folders = { "Kowloon", "Kowloon city" } },
     { id = CLUB, name = "THE CLUB", games = 58, folders = { "The club", "Club", "Night club" } },
 }
+-- AREA_BY_ID: an area by its id and by each of its playlists'
 local AREA_BY_ID, AREA_BY_FOLDER = {}, {}
-local function folderKey(name) return tostring(name or ""):lower():gsub("[^%w]", "") end
+local function folderKey(name) return (tostring(name or ""):lower():gsub("[^%w]", "")) end
 for _, a in ipairs(Music.AREAS) do
     AREA_BY_ID[a.id] = a
+    for _, id in ipairs(a.ids or {}) do AREA_BY_ID[id] = a end
     for _, f in ipairs(a.folders) do AREA_BY_FOLDER[folderKey(f)] = a.id end
 end
+
+-- A list of area ids as it is kept now: a playlist's id that has become part of an area
+-- (settings written before the Bends were one list, an older host's) is that area's, once.
+local function areaList(list)
+    if type(list) ~= "table" then return nil end
+    local out, seen = {}, {}
+    for _, id in ipairs(list) do
+        local a = AREA_BY_ID[id]
+        if a and not seen[a.id] then
+            seen[a.id] = true
+            out[#out + 1] = a.id
+        end
+    end
+    return out
+end
+Music.areaIds = areaList
 
 local AREA_CLASS = "/Game/Audio/Music/MuzykaOtoczenia/musicAreaPlaylist.musicAreaPlaylist_C"
 local MUSIC_CLASS = "/Game/Audio/soundClasses/environmentMusic.environmentMusic"
@@ -197,7 +221,8 @@ local function readSettings()
     f:close()
     local ok, t = pcall(json.decode, text)
     if ok and type(t) == "table" then
-        settings.areas = type(t.areas) == "table" and t.areas or {}
+        settings.areas = {}
+        for key, list in pairs(type(t.areas) == "table" and t.areas or {}) do settings.areas[key] = areaList(list) end
         settings.len = type(t.len) == "table" and t.len or {}
         settings.volume = type(t.volume) == "number" and math.max(0, math.min(1, t.volume)) or DEFAULT_VOLUME
         settings.replace = t.replace == true
@@ -681,8 +706,8 @@ end)
 
 ---------------------------------------------------------------- the street areas
 
-local areas = { list = {}, at = -100, owner = nil }
-local state = {}          -- area address -> { was, custom, recent }
+local areas = { list = {}, owner = nil }
+local state = {}          -- area address -> { was, custom, recent, place, startedAt, loud }
 
 local function areaId(a)
     local id = nil
@@ -698,28 +723,53 @@ local function clubTaken()
     return type(Casino) == "table" and Casino.active and Casino.active() and Core.config.Casino ~= false
 end
 
+-- The music areas that are in the world now (asked from the world every time: an area of
+-- an addon comes and goes with its part of the map, and nothing is kept of one that went).
 local function refreshAreas(player)
     local owner = player:GetAddress()
     if areas.owner ~= owner then
-        areas.owner, areas.list, areas.at = owner, {}, -100
+        areas.owner, areas.list = owner, {}
         for slot in pairs(voices) do if slot:sub(1, 1) == "a" then stopVoice(slot) end end
         state = {}
     end
-    if os.clock() - areas.at < 10 then return end
-    areas.at = os.clock()
-    local list = {}
+    local list, here = {}, {}
     for _, a in ipairs(Core.actors(AREA_CLASS) or {}) do
         local id = areaId(a)
-        if id and AREA_BY_ID[id] then list[#list + 1] = { actor = a, id = id, address = a:GetAddress() } end
+        local info = id and AREA_BY_ID[id]
+        if info then
+            local address = a:GetAddress()
+            list[#list + 1] = { actor = a, id = id, area = info.id, address = address }
+            here[address] = true
+        end
     end
     areas.list = list
+    for address, s in pairs(state) do
+        if not here[address] then
+            if s.custom then stopVoice(s.custom.slot) end
+            state[address] = nil
+        end
+    end
+end
+
+-- The speaker an area's track comes from now, its sound component and how it is heard.
+local function speakerOf(a)
+    local speaker, ac = nil, nil
+    pcall(function()
+        speaker = a.ambientSoundPoints[(a.curPlayerID or 0) + 1]
+        ac = speaker.AudioComponent
+    end)
+    if not valid(speaker) or not valid(ac) then return nil end
+    local l = speaker:K2_GetActorLocation()
+    local base = 0.3
+    pcall(function() if type(a.randVolume) == "number" and a.randVolume > 0 then base = a.randVolume end end)
+    return ac, { x = l.X, y = l.Y, z = l.Z, att = attenuationOf(ac), base = base }
 end
 
 -- An area has just started a track of the game's: perhaps one of ours plays instead.
-local function takeOver(rec)
+local function takeOver(rec, ac, place)
     local a = rec.actor
     if rec.id == CLUB and clubTaken() then return end
-    local pool, only = Music.pool(rec.id)
+    local pool, only = Music.pool(rec.area)
     if #pool == 0 then return end
     local info = AREA_BY_ID[rec.id]
     if not only and math.random() >= #pool / (#pool + (info and info.games or 10)) then return end
@@ -733,19 +783,10 @@ local function takeOver(rec)
     end
     if #choices == 0 then choices = pool end
     local entry = choices[math.random(#choices)]
-    local speaker, ac = nil, nil
-    pcall(function()
-        speaker = a.ambientSoundPoints[(a.curPlayerID or 0) + 1]
-        ac = speaker.AudioComponent
-    end)
-    if not valid(speaker) or not valid(ac) then return end
-    local l = speaker:K2_GetActorLocation()
-    local att = attenuationOf(ac)
-    local base = 0.3
-    pcall(function() if type(a.randVolume) == "number" and a.randVolume > 0 then base = a.randVolume end end)
+    local att = place.att
     pcall(function() ac:Stop() end)
     local slot = slotOf(rec.id)
-    if not startVoice(slot, entry, 0, { x = l.X, y = l.Y, z = l.Z, att = att, base = base }, 3) then return end
+    if not startVoice(slot, entry, 0, place, 3) then return end
     s.custom = { slot = slot, entry = entry, ac = ac, endsAt = os.clock() + entry.ms / 1000 - 2 }
     table.insert(s.recent, 1, entry.id)
     while #s.recent > 3 do table.remove(s.recent) end
@@ -754,7 +795,7 @@ local function takeOver(rec)
     ended[slot] = function()
         local st = state[rec.address]
         if st and st.custom and st.custom.slot == slot then
-            pcall(function() a:endMusic() end)
+            pcall(function() if Core.alive(a) then a:endMusic() end end)
         end
     end
 end
@@ -766,12 +807,20 @@ local function manageArea(rec)
     if not s then
         s = { was = a.musicIsPlaying == true, recent = {} }
         state[rec.address] = s
+        if s.was then
+            local _, place = speakerOf(a)
+            s.place, s.startedAt = place, os.clock() - 60
+        end
         return
     end
     local playing = a.musicIsPlaying == true
     if playing and not s.was and not s.custom then
-        local ok, e = pcall(takeOver, rec)
-        if not ok then log("Music: %s: %s", rec.id, tostring(e)) end
+        local ac, place = speakerOf(a)
+        s.place, s.startedAt = place, os.clock()
+        if ac and on() then
+            local ok, e = pcall(takeOver, rec, ac, place)
+            if not ok then log("Music: %s: %s", rec.id, tostring(e)) end
+        end
     end
     local c = s.custom
     if c then
@@ -791,34 +840,194 @@ local function manageArea(rec)
             end
         end
     end
+    if not playing then s.place = nil end
     s.was = playing
+end
+
+-- One street track at a time. Every music area of the game plays by itself, whoever is
+-- near: where the speakers of two areas are both in earshot (the old town's and the
+-- Bends', the Bends' two zones, the Kowloon city's and the street outside its gate) two or
+-- three tracks were heard over each other. Here the track that is heard keeps playing for
+-- as long as it is in earshot (until it has become faint and another is far louder), and
+-- the track of any other street area that comes into earshot meanwhile is ended: one that has only just begun at once, without a sound, an
+-- older one with the game's own fade. The club's music is not a street's and is left alone.
+Music.ONE_TRACK = true
+local EARSHOT = 0.05          -- (of a speaker's full loudness: fainter than this is not heard)
+local FAINT = 0.15            -- (a track this faint gives way to one three times as loud)
+local FRESH = 4               -- seconds a track counts as only just begun (it is still fading in)
+local holder = nil            -- the address of the area whose track is the one heard
+Music.cuts = { fresh = 0, faded = 0 }
+
+local function cut(rec, s)
+    local a = rec.actor
+    local fresh = os.clock() - (s.startedAt or 0) < FRESH
+    if s.custom then
+        stopVoice(s.custom.slot, fresh and 0 or 2)
+        s.custom = nil
+    end
+    if fresh then
+        pcall(function()
+            a.musicIsPlaying, a.fadeActive = false, false
+            pcall(function() a.musicVolumeFade:Stop() end)
+            Core.system():K2_ClearTimer(a, "endMusic")
+            local ac = speakerOf(a)
+            if ac then
+                ac:SetVolumeMultiplier(0)
+                ac:Stop()
+            end
+        end)
+        Music.cuts.fresh = Music.cuts.fresh + 1
+    else
+        pcall(function() a:endMusic() end)
+        Music.cuts.faded = Music.cuts.faded + 1
+    end
+    if Core.vlog then Core.vlog("Music: %s is not played over the track that is heard (%s)", rec.id, fresh and "at its start" or "faded out") end
+    s.was, s.place = false, nil
+end
+
+local kow = { stamp = -100, next = 0, far = 0, recent = {} }      -- (the Kowloon city's own songs: below)
+
+local function oneTrack()
+    if not Music.ONE_TRACK or not readListener() then return end
+    -- (a song of ours in the Kowloon city is the track heard there)
+    local ours = voices[KOW_SLOT] ~= nil
+    local heard, loudest = {}, nil
+    for _, rec in ipairs(areas.list) do
+        local s = state[rec.address]
+        if rec.id ~= CLUB and s and s.was and s.place then
+            local p = s.place
+            local dx, dy, dz = p.x - listener.x, p.y - listener.y, p.z - listener.z
+            s.loud = nearness(p.att, math.sqrt(dx * dx + dy * dy + dz * dz))
+            if s.loud >= EARSHOT then
+                heard[#heard + 1] = rec
+                if not loudest or s.loud > state[loudest.address].loud then loudest = rec end
+            end
+        elseif s then
+            s.loud = 0
+        end
+    end
+    local held = nil
+    for _, rec in ipairs(heard) do if rec.address == holder then held = state[rec.address] end end
+    -- (the player has walked from a track that is nearly out of earshot up to another's speaker: that one is the track heard now)
+    if held and loudest.address ~= holder and held.loud < FAINT and state[loudest.address].loud > held.loud * 3 then held = nil end
+    if not held then holder = loudest and loudest.address or nil end
+    if ours then holder = nil end
+    for _, rec in ipairs(heard) do
+        if rec.address ~= holder then cut(rec, state[rec.address]) end
+    end
+    return #heard
+end
+Music.oneTrack = oneTrack
+
+-- The Kowloon city (the Kowloon addon) has a playlist of its own, made by the addon: the
+-- old town's tracks on one speaker that is put near the player. It is a music area like
+-- the others and is treated as one above. With REPLACE THE GAME'S MUSIC on and songs of
+-- the player's for the city, the music there is this module's alone: the addon is told to
+-- keep its playlist off (a file in its folder, quiet.txt, with the time in it, written
+-- again every ten seconds: the addon takes one older than thirty for none), and one song
+-- after another is played from a place a few rooms from the player, with a pause between
+-- them as the game's areas have; a song the player has walked out of hearing of is ended.
+local KOW_EVERY, KOW_FAR = 17, 2600
+Music.kowloon = kow
+
+local function kowloonStep()
+    local K = package.loaded["coop.kowloon"]
+    local now = os.clock()
+    local pool = {}
+    if on() and settings.replace == true and type(K) == "table" and K.inWorld and K.DIR and K.inWorld() then pool = Music.pool(KOW) end
+    local v = voices[KOW_SLOT]
+    if #pool == 0 then
+        if v then stopVoice(KOW_SLOT, 2) end
+        return
+    end
+    if now - kow.stamp >= 10 then
+        kow.stamp = now
+        local f = io.open(K.DIR .. "/quiet.txt", "w")
+        if f then
+            f:write(tostring(os.time()), string.char(10))
+            f:close()
+        end
+    end
+    if not readListener() then return end
+    if v then
+        if v.stopAt then return end
+        local dx, dy, dz = v.x - listener.x, v.y - listener.y, v.z - listener.z
+        if dx * dx + dy * dy + dz * dz > KOW_FAR * KOW_FAR then
+            kow.far = kow.far + 1
+            if kow.far >= 24 then
+                stopVoice(KOW_SLOT, 2)
+                kow.next = now + 4
+            end
+        else
+            kow.far = 0
+        end
+        return
+    end
+    if now < kow.next or not K.holds(listener.x, listener.y) then return end
+    -- (not over a street's track that is heard here: at the gate)
+    if holder then return end
+    local choices = {}
+    for _, e in ipairs(pool) do
+        local recent = false
+        for _, r in ipairs(kow.recent) do if r == e.id then recent = true end end
+        if not recent then choices[#choices + 1] = e end
+    end
+    if #choices == 0 then choices = pool end
+    local entry = choices[math.random(#choices)]
+    -- (heard as a street speaker of the game's is: the first one found says how)
+    local att = kow.att
+    if not att then
+        for _, rec in ipairs(areas.list) do
+            if not att and rec.id ~= CLUB and Core.alive(rec.actor) then
+                local _, place = speakerOf(rec.actor)
+                att = place and place.att
+            end
+        end
+        kow.att = att
+    end
+    local a, far = math.random() * 2 * math.pi, 450 + math.random() * 400
+    local place = { x = listener.x + math.cos(a) * far, y = listener.y + math.sin(a) * far, z = listener.z + 150, att = att, base = 0.4 }
+    kow.far = 0
+    kow.next = now + 5
+    if not startVoice(KOW_SLOT, entry, 0, place, 3) then return end
+    table.insert(kow.recent, 1, entry.id)
+    while #kow.recent > 3 do table.remove(kow.recent) end
+    ended[KOW_SLOT] = function() kow.next = os.clock() + KOW_EVERY end
+    log("Music: the Kowloon city plays %s (%s)", entry.name, clock(entry.ms))
 end
 
 Core.every(0.25, function()
     if not live() then return end
     local player = World.player()
-    if not on() or not player or World.gone then
+    if not player or World.gone then
         if next(voices) then stopAll() end
-        state, areas.owner = {}, nil
+        state, areas.owner, areas.list, holder = {}, nil, {}, nil
         return
     end
+    if not on() and next(voices) then stopAll() end
     local ok, e = pcall(refreshAreas, player)
     if not ok then log("Music: areas: %s", tostring(e)) end
     for _, rec in ipairs(areas.list) do
         local ok2, e2 = pcall(manageArea, rec)
         if not ok2 then log("Music: %s: %s", rec.id, tostring(e2)) end
     end
+    ok, e = pcall(oneTrack)
+    if not ok then log("Music: one track: %s", tostring(e)) end
+    ok, e = pcall(kowloonStep)
+    if not ok then log("Music: the Kowloon city: %s", tostring(e)) end
 end)
 
 -- (at once when an area starts its music, so the game's track is not heard first)
 Core.Hooks.add(AREA_CLASS .. ":ActivateMusicInArea", function(ctx)
-    if not live() or not on() then return end
+    if not live() then return end
     local a = ctx:get()
     if not valid(a) then return end
     local address = a:GetAddress()
     for _, rec in ipairs(areas.list) do
         if rec.address == address then
+            rec.actor = a
             pcall(manageArea, rec)
+            pcall(oneTrack)
             return
         end
     end
@@ -939,7 +1148,7 @@ Net.on("mlib", function(sender, data)
             local id = name .. "|" .. size
             local old = host.byId[id]
             local e = { name = name, size = size, id = id, host = true, path = CACHE .. "/" .. cacheName(name),
-                ms = tonumber(x.m), areas = type(x.a) == "table" and x.a or nil, folder = folderOf(name) }
+                ms = tonumber(x.m), areas = areaList(x.a), folder = folderOf(name) }
             e.have = (old and old.have) or cachedFiles[cacheName(name)] == size
             e.failed = old and old.failed or nil
             list[#list + 1] = e
@@ -1039,6 +1248,7 @@ local function setAreas(e, list)
         end
         if all then list = nil end
     end
+    -- (an empty list is kept as "none": json.lua writes an empty table as an object)
     settings.areas[areasKey(e)] = list
     saveSettings()
     announce()
@@ -1104,8 +1314,9 @@ function Music.page(ui)
     local function areaRow(e, name, sub, color)
         local key = areasKey(e)
         local all = areasOf(e) == nil
+        -- (all on: all off; anything else: all on)
         local bAll = scr.button("ALL AREAS", nil, function()
-            setAreas(e, nil)
+            if all then setAreas(e, {}) else setAreas(e, nil) end
             ui.render()
         end)
         scr.tint(bAll, all and Screen.GREEN or Screen.WHITE)
@@ -1227,6 +1438,7 @@ end
 Music.hostList = function() return host.list end
 Music.ownList = function() return own.list end
 Music.areaList = function() return areas.list end
+Music.areaState = function() return state, holder end
 
 ---------------------------------------------------------------- start
 

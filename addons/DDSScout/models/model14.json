@@ -1,0 +1,4 @@
+{"version":1,"name":"model14","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":52.25,"y":19.52,"x":44.69,"sy":1,"sx":1,"mesh":"/Game/AbandonedLaboratory/Meshes/SM_CardboardBox_01_SM_CardboardBox_01_LOD0.SM_CardboardBox_01_SM_CardboardBox_01_LOD0","yaw":132,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":6.05,"x":7.14,"sy":1,"sx":1,"mesh":"/Game/Construction_VOL1/Meshes/SM_Boxes_02a.SM_Boxes_02a","yaw":345,"roll":0}
+]}

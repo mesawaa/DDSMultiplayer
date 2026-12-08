@@ -1,5 +1,5 @@
 -- EXPERIMENTAL: new features that are not fully tested yet, each off until the player
--- switches it on (the EXPERIMENTAL page of MOD OPTIONS, or the Experimental table of
+-- switches it on (most TWEAKS are on from the start: Core.SWITCH_ON) (the EXPERIMENTAL page of MOD OPTIONS, or the Experimental table of
 -- config.lua).
 --
 -- TWEAKS: the page of MOD OPTIONS next to it, for changes to how the game plays that a
@@ -44,6 +44,8 @@ Experimental.FEATURES = {
         end },
     -- coop/tweaks.lua: counts in the game that runs the sales (the host's)
     { key = "NoOfferHints", page = "tweaks", group = "MISC", name = "Hide offer messages", desc = 'No "people are asking around for ..., consider expanding your offer" messages for drugs you do not sell.', live = true },
+    -- coop/tweaks.lua: in every player's own game
+    { key = "NoRespectHints", page = "tweaks", group = "MISC", name = "Hide low respect messages", desc = "No message that your respect is low while the average over your unlocked areas is under 350.", live = true },
     -- coop/marks.lua, coop/colours.lua: every player sees the marks who has this on; the
     -- host needs this version
     { key = "ClientMarks", page = "tweaks", group = "SHADY", name = "Mark clients", desc = "Click the picture of a client or dealer on Shady Comm to mark the order as yours, in your colour (COLOUR, under your name there).",
@@ -53,16 +55,13 @@ Experimental.FEATURES = {
         end },
     -- (a setting of Mark clients: shown under it while that is on)
     { key = "AutoMark", page = "tweaks", group = "SHADY", under = "ClientMarks", name = "Automatically mark accepted deliveries", desc = "An order you confirm on Shady Comm is marked as yours at once.", live = true },
+    -- coop/tweaks.lua: whose messages ring the phone. A setting of config.lua's own
+    -- (PhoneNotifications), one of `choices`: the button shows the one that counts and goes
+    -- to the next.
+    { key = "PhoneNotifications", page = "tweaks", group = "SHADY", name = "Phone notifications", default = 3,
+        choices = { { 3, "ALL" }, { 2, "NO CLIENTS" }, { 1, "STORY ONLY" } } },
     -- coop/dance.lua: without it the club's dance floor stays black and white
     { key = "DanceFloor", page = "tweaks", group = "CARD ROOM", name = "Dance floor lights", desc = "The club's dance floor lights up in colours while somebody stands on it.", live = true },
-    -- coop/hud.lua, coop/look.lua: F next to the key of "Use the mod's places" (KEYBINDS)
-    { key = "UseWithF", group = "CONTROLS", name = "Use the mod's places with F", desc = "F, like the game's own places, wherever the game has nothing of its own on F.", live = true },
-    -- coop/stack.lua (only the player who climbs needs it on)
-    { key = "PlayerStacking", group = "PLAYERS", name = "Stand on other players", desc = "Jump onto a crouching player; when they stand up you are higher up the wall.",
-        live = true, apply = function(on)
-            local Stack = package.loaded["coop.stack"]
-            if type(Stack) == "table" and Stack.apply then Stack.apply(on) end
-        end },
     -- coop/look.lua, coop/avatar.lua: the WATCHES tab of the clothes shops and the wardrobe,
     -- and watches on the figures. Without it nothing of them shows in this player's game.
     { key = "Watches", group = "PLAYERS", name = "Wearable watches", desc = "A WATCHES tab at the clothes shops. Only players with this on see watches.",
@@ -76,6 +75,12 @@ Experimental.FEATURES = {
             end
             if type(Look) == "table" and Look.announce then Look.announce() end
         end },
+    -- coop/boxes.lua: furniture and workstation equipment of a hideout in the backpack, as
+    -- cardboard boxes (the APARTMENT MANAGER's MOVE ITEMS, unpacked in furniture mode)
+    { key = "BoxedFurniture", group = "HIDEOUTS", name = "Furniture in the backpack", live = true },
+    -- coop/locate.lua: icons on the screen at the real place of things in the walled city
+    { key = "KowloonLocator", group = "KOWLOON", name = "Kowloon places marked on the screen",
+        desc = "Market stalls, rented rooms, dead drops, clients and dealers, with the floors up or down and the distance.", live = true },
 }
 
 Experimental.NONE = { experimental = "No experimental features in this version.", tweaks = "No tweaks in this version." }
@@ -137,13 +142,14 @@ function Experimental.page(ui, which)
     local file = ui.file and ui.file() or nil
     local inFile = file and type(file.Experimental) == "table" and file.Experimental or nil
     local function inFileOn(key)
-        if inFile then return inFile[key] == true end
+        if inFile and inFile[key] ~= nil then return inFile[key] == true end
+        if inFile then return Core.switchDefault(key) end
         return Core.experimental(key)
     end
     for _, f in ipairs(Experimental.FEATURES) do
         local running = Core.experimental(f.key)
         local on = running
-        if inFile then on = inFile[f.key] == true end
+        if inFile then on = inFileOn(f.key) end
         if (f.page or "experimental") ~= which then goto continue end
         -- (a setting of another feature shows only while that feature is on)
         if f.under and not inFileOn(f.under) then goto continue end
@@ -151,6 +157,25 @@ function Experimental.page(ui, which)
         if f.group and f.group ~= title and ui.group then
             ui.group(inner, f.group, nil, title == nil)
             title = f.group
+        end
+        if f.choices then
+            -- (a setting with several values: kept as a setting of config.lua's own)
+            local now, at = Core.config[f.key], 1
+            if now == nil then now = f.default end
+            for i, c in ipairs(f.choices) do if c[1] == now then at = i end end
+            local b = scr.button(f.choices[at][2], nil, function()
+                local value = f.choices[at % #f.choices + 1][1]
+                if ui.write(f.key, false, value) then
+                    Core.config[f.key] = value
+                    log("Experimental: %s = %s", f.key, tostring(value))
+                    ui.render()
+                else
+                    pcall(Hud.toast, "config.lua could not be written", 4)
+                end
+            end)
+            scr.tint(b, at == 1 and Screen.GREEN or Screen.WHITE)
+            ui.row(inner, f.name, f.desc, { b.widget })
+            goto continue
         end
         local sub, subColor = f.desc, nil
         if on ~= running then

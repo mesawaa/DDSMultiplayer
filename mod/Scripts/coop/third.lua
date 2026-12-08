@@ -40,6 +40,7 @@ Third.tune = {
     wall = 14,          -- kept between the camera and what is in its way
     hideUnder = 95,     -- nearer than this to the figure, the figure is not drawn (its head would fill the view)
     ease = 6,           -- how fast the camera goes back out once the way is free
+    lean = 2,           -- leaning: this many times as far to the side as the game's own view goes
 }
 
 local rig = nil     -- { owner, pc, camera, cameraAddr, figure, back, since, arms }
@@ -125,18 +126,34 @@ local function place(r, player, dt, snap)
     local pitch, yaw = math.rad(rot.Pitch), math.rad(rot.Yaw)
     local fx, fy, fz = math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch)
     local rx, ry = -math.sin(yaw), math.cos(yaw)
+    -- Leaning (the game's lean keys): the view goes to that side and tilts, by as much as the
+    -- game's own view does.
+    local lean = 0
+    if shape == t.walk then pcall(function() lean = player.leanSideways end) end
+    if Third.testLean then lean = Third.testLean end       -- (for tests without a keyboard)
+    local leant = r.lean or 0
+    leant = snap and lean or leant + (lean - leant) * math.min(1, dt * 8)
+    if lean == 0 and math.abs(leant) < 0.01 then leant = 0 end
+    local aside, roll = shape.side, 0
+    if leant ~= 0 then
+        local far, most = 20, 10
+        pcall(function() far, most = player.camLeanMax, player.leanRollMax end)
+        aside, roll = aside + leant * far * t.lean, leant * most
+    end
     local from = { X = l.X, Y = l.Y, Z = l.Z + shape.up }
-    local to = { X = from.X - fx * shape.back + rx * shape.side, Y = from.Y - fy * shape.back + ry * shape.side, Z = from.Z - fz * shape.back }
-    local length = math.sqrt(shape.back * shape.back + shape.side * shape.side)
+    local to = { X = from.X - fx * shape.back + rx * aside, Y = from.Y - fy * shape.back + ry * aside, Z = from.Z - fz * shape.back }
+    local length = math.sqrt(shape.back * shape.back + aside * aside)
     local share = freeShare(player, from, to)
     if share < 1 then share = math.max(0, share - t.wall / length) end
     -- in at once, out slowly
     local now = r.share or share
     if share < now or snap then now = share else now = now + (share - now) * math.min(1, dt * t.ease) end
-    if math.abs(now - (r.set or -1)) > 0.004 or r.shape ~= shape then
+    if math.abs(now - (r.set or -1)) > 0.004 or r.shape ~= shape or leant ~= r.lean then
         r.set, r.shape = now, shape
-        r.camera:K2_SetActorRelativeLocation({ X = -shape.back * now, Y = shape.side * now, Z = shape.up }, false, {}, true)
+        r.camera:K2_SetActorRelativeLocation({ X = -shape.back * now, Y = aside * now, Z = shape.up }, false, {}, true)
+        if leant ~= r.lean then r.camera:K2_SetActorRelativeRotation({ Pitch = 0, Yaw = 0, Roll = roll }, false, {}, true) end
     end
+    r.lean = leant
     r.share = now
     Avatar.showOwn(r.figure, length * now >= t.hideUnder)
 end

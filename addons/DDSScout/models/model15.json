@@ -1,0 +1,4 @@
+{"version":1,"name":"model15","pieces":[
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/CityStreetProps/Meshes/Lanterns/SM_lantern01.SM_lantern01","solid":true,"yaw":90,"kind":"mesh","sx":1,"roll":0,"y":0,"x":49.2,"z":0},
+{"inner":58,"b":0.69,"sz":1,"pitch":-90,"sx":1,"kind":"light","spot":true,"g":0.94,"outer":80,"r":1,"radius":2600,"intensity":130000,"yaw":0,"solid":false,"roll":0,"z":620,"y":0,"x":-50.8,"sy":1}
+]}

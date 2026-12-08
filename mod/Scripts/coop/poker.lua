@@ -119,13 +119,7 @@ local function nightLimit()
     return math.floor(v)
 end
 
-local function asset(path)
-    local o = StaticFindObject(path)
-    if valid(o) then return o end
-    pcall(function() o = LoadAsset(path) end)
-    if valid(o) then return o end
-    return nil
-end
+local asset = Core.asset
 
 ---------------------------------------------------------------- the table's things
 

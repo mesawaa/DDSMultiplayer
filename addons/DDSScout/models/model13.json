@@ -1,0 +1,4 @@
+{"version":1,"name":"model13","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":14.09,"y":-1.11,"x":1.03,"sy":1,"sx":1,"mesh":"/Game/AssetPacks/RealisticFoliage1_Bushes/Meshes/Bushes/SM_DAS_RoseBush101A.SM_DAS_RoseBush101A","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":-0.1,"y":0.04,"x":0.75,"sy":1,"sx":1,"mesh":"/Game/RubbleDebrisTrash/Models/SM_Pot.SM_Pot","yaw":225,"roll":0}
+]}

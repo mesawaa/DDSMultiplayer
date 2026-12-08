@@ -41,12 +41,13 @@ Dance.tune = { beat = BEAT, lamp = 220, lampIdle = 60 }
 
 local floor = nil        -- { actors, owner, tiles, mats, white, lamp, beat, at, picks, lit }
 
-local function asset(path)
-    local o = StaticFindObject(path)
-    if valid(o) then return o end
-    pcall(function() o = LoadAsset(path) end)
-    if valid(o) then return o end
-    return nil
+local asset = Core.asset
+
+-- The floor is the club's alone (the Kowloon city addon's room once had a second one; that
+-- room is the barber's now, coop/kbarber.lua).
+local CLUB = { x0 = X0, y0 = Y0, floor = FLOOR }
+local function wanted()
+    if Casino.nearClub() then return "club", CLUB.x0, CLUB.y0, CLUB.floor end
 end
 
 local function clear()
@@ -207,8 +208,13 @@ Core.every(1, function()
     if floor and (floor.owner ~= player:GetAddress() or not valid(floor.actors[1])) then
         floor = nil      -- another world: its actors went with it
     end
-    if not floor and Casino.active() and Casino.nearClub() then
+    local site, x0, y0, z = nil, nil, nil, nil
+    if Casino.active() then site, x0, y0, z = wanted() end
+    if floor and site and floor.site ~= site then clear() end
+    if not floor and site then
+        X0, Y0, FLOOR = x0, y0, z
         local ok, e = xpcall(build, debug.traceback)
+        if ok and floor then floor.site = site end
         if not ok then
             log("Dance: could not set up the dance floor: %s", tostring(e))
             clear()

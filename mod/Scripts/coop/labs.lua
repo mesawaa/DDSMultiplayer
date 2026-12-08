@@ -17,10 +17,16 @@
 --   * The host sends the state of every lab when it changes (the timer once a second).
 --   * A guest's game never finishes a batch: its timer is held below the batch time and
 --     follows the host's.
---   * What a guest does to a lab is sent to the host, which takes it over: building,
---     converting and removing a lab (furniture mode), taking product off the table (sent as
---     the grams taken, so a batch the host finishes at the same time is not lost), and
---     starting a batch with cash the guest put into the box.
+--   * What a guest does to a lab is sent to the host as something its player did: building,
+--     converting and removing a lab (furniture mode), who works in it, taking product off
+--     the table (sent as the grams taken, so a batch the host finishes at the same time is
+--     not lost), and starting a batch with cash the guest put into the box. The host's game
+--     checks each against the lab as it has it and keeps the state itself: the grams on the
+--     table and the timer are never a guest's to say. Of two players who empty the same
+--     table the first to reach the host gets the grams; the other is told how many were no
+--     longer there, and its game takes them out of its player's pockets again.
+--   * A guest asks for every lab's state on arrival, and the host says all of it again
+--     every few seconds, so a message that went missing is made up for.
 --   * The cash box is an ordinary container (coop/sync.lua). The game takes the batch cost
 --     out of it far from any player, where containers are not otherwise compared, so the
 --     boxes of working labs are compared here.
@@ -54,6 +60,10 @@ local TIMER_EVERY = 1      -- seconds between sends of a running timer
 local HOLD_BACK = 30       -- a guest's timer stays this many seconds below the batch time
 local QUIET = 3            -- seconds during which a guest keeps what it has just sent
 local RETRY_HOLD = 5       -- host: a lab waiting for cash looks at its box again after this long
+local RESYNC = 15          -- host: seconds between sends of every lab's state, changed or not
+local ROW_RETRY = 5        -- seconds before a lab kind the table did not have is looked up again
+local PER_MESSAGE = 10     -- lab states in one message (well under a frame)
+local TAKEN_FOR = 20       -- guest: seconds a take off a table can still be called back by the host
 
 local function on() return Core.enabled("Labs") end
 
@@ -65,7 +75,8 @@ local function lab(area)
     return nil
 end
 
--- Hideouts that have a lab floor: { area, prefab, key }. Looked up anew now and then.
+-- Hideouts that have a lab floor: { area, prefab, key, t }. Looked up anew now and then.
+-- `t` is the kind of lab as last read (for the guest's timer, which is held every tick).
 local list, listedAt = {}, -1000
 local boxes = {}           -- address of a cash box -> its entry
 
@@ -79,6 +90,7 @@ local function labs()
             local ok, key = pcall(Repl.key, a)
             if ok and key then
                 local e = { area = a, prefab = prefab, key = key }
+                pcall(function() e.t = a.LabTypeID:ToString() end)
                 out[#out + 1] = e
                 pcall(function()
                     local box = prefab.CashSource
@@ -155,23 +167,41 @@ end
 
 ---------------------------------------------------------------- the lab table
 
-local rows = {}            -- kind -> { time, drug } or false
+local rows = {}            -- kind -> { time, drug }, or false when the table had no such row
+local rowsAt = {}          -- kind -> when it was last looked up without finding it
+
+-- The table itself: kept for as long as the same player character exists (looking an
+-- object up by its path takes milliseconds, and the guest's timer asks every tick).
+local function labTable()
+    return Core.class(LAB_DB)
+end
 
 local function row(kind)
     if kind == nil or kind == NONE then return nil end
     local cached = rows[kind]
-    if cached ~= nil then return cached or nil end
+    if cached then return cached end
+    -- (a kind that was not found, or a table that was not there yet, is looked up again
+    -- after a while, not on every call)
+    local clock = os.clock()
+    if cached == false and clock - (rowsAt[kind] or -1000) < ROW_RETRY then return nil end
     local found = false
     pcall(function()
-        local db = StaticFindObject(LAB_DB)
-        if not valid(db) then return end
+        local db = labTable()
+        if not db then return end
         local r = db:FindRow(kind)
         if r == nil then return end
         found = { time = tonumber(r[F_TIME]) or 0, drug = r[F_DRUG] }
     end)
-    -- (a table that was not there yet is looked up again next time)
-    if found then rows[kind] = found end
+    rows[kind], rowsAt[kind] = found, clock
     return found or nil
+end
+
+-- Whether the game has a lab of this kind: true, false, or nil when the table cannot be
+-- asked right now.
+local function knownKind(kind)
+    if row(kind) then return true end
+    if not labTable() then return nil end
+    return false
 end
 
 -- The packs on the output table are drawn by the game when it changes the amount itself.
@@ -339,6 +369,9 @@ end
 local seen = {}            -- hideout key -> the state the others have of it, as far as we know
 local quietUntil = {}      -- guest: hideout key -> { t = until, h = until, p = until }
 local heldSince = {}       -- host: hideout key -> when the lab started waiting for cash
+local resendAt = {}        -- host: hideout key -> when its state goes out again, changed or not
+local taken = {}           -- guest: hideout key -> { g = grams taken off the table lately, t = kind, at }
+local heard = false        -- guest: the host has said something about the labs in this world
 
 -- A lab comes on (built, or turned into another kind) or goes off in this game because it
 -- did in another one. `s` is the full state to take.
@@ -410,42 +443,101 @@ local function takeFromHost(entry)
         if changes.c and s.t ~= NONE then spawnCrew(e, s.c) end
     end
     seen[e.key] = read(e.area) or s
+    e.t = seen[e.key].t
     Labs.stats.applied = Labs.stats.applied + 1
 end
 
--- Host: takes what a guest did to a lab.
-local function takeFromGuest(entry)
+-- Host: the crew a guest names for a lab, as far as it can be one: whole client numbers,
+-- nobody twice, no more people than the lab has places.
+local function crewFrom(e, text)
+    local places = 0
+    pcall(function() places = e.prefab.LabCrewSpawnPoints:GetArrayNum() end)
+    local out, have = {}, {}
+    for _, id in ipairs(crewOf(text)) do
+        if id >= 0 and not have[id] and (places <= 0 or #out < places) then
+            have[id] = true
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
+-- Host: takes what a guest's player did to a lab. The state stays the host's: what comes
+-- in is checked against the lab as it is here, and neither the grams on the table nor the
+-- timer are taken from a guest.
+--   * built, converted or removed (`full`): the kind must be one the game has. A new lab
+--     starts with an empty table and a timer at nought; a converted one keeps at most the
+--     grams the host has on the table.
+--   * crew: see crewFrom.
+--   * hold: only "a batch was started with cash put into the box" (a waiting lab that
+--     waits no more). When a lab has to wait is for the host's game to find out.
+--   * grams taken: at most what is on the table here. A guest who took more (another
+--     player emptied the table first) is told how many grams were not there.
+local function takeFromGuest(entry, sender)
     local e = byKey(entry.k)
     if not e then return end
     local now = read(e.area)
     if not now then return end
-    fromGuestAt[e.key] = os.clock()
+    local clock = os.clock()
+    fromGuestAt[e.key] = clock
+    local refused = false
     if entry.full then
-        local s = { t = tostring(entry.t), c = crewOf(entry.c), h = entry.h == true,
-            p = math.floor(tonumber(entry.p) or 0), r = tonumber(entry.r) or 0 }
-        if s.t ~= now.t then
-            switch(e, now, s)
+        local kind = tostring(entry.t)
+        if kind ~= now.t then
+            if kind ~= NONE and knownKind(kind) == false then
+                refused = true
+                log("Labs: %s built a lab of a kind the game does not have (%s) in %s; not taken", Net.name(sender), kind, e.key)
+            else
+                local s = { t = kind, c = crewFrom(e, entry.c), h = entry.h == true, p = 0, r = 0 }
+                if kind ~= NONE and now.t ~= NONE then
+                    s.p = math.max(0, math.min(now.p, math.floor(tonumber(entry.p) or 0)))
+                end
+                switch(e, now, s)
+            end
         else
-            write(e.area, s)
-            redrawTable(e, s)
+            -- the same kind as here: nothing was built; only who works there can differ
+            local crew = crewFrom(e, entry.c)
+            if not sameCrew(crew, now.c) then
+                write(e.area, { c = crew })
+                if now.t ~= NONE then spawnCrew(e, crew) end
+            end
+            refused = true
         end
     else
         if entry.c ~= nil then
-            local crew = crewOf(entry.c)
+            local crew = crewFrom(e, entry.c)
             write(e.area, { c = crew })
             if now.t ~= NONE then spawnCrew(e, crew) end
         end
         -- the guest's game has started a batch with cash put into the box there
-        if entry.h ~= nil then write(e.area, { h = entry.h == true }) end
+        if entry.h ~= nil then
+            if entry.h == false and now.h and now.t ~= NONE then
+                write(e.area, { h = false })
+            elseif (entry.h == true) ~= now.h then
+                refused = true
+            end
+        end
         local dp = math.floor(tonumber(entry.dp) or 0)
         if dp > 0 then
-            local p = math.max(0, now.p - dp)
-            write(e.area, { p = p })
-            redrawTable(e, { t = now.t, p = p })
+            local granted = now.t ~= NONE and math.min(dp, now.p) or 0
+            local p = now.p - granted
+            if granted > 0 then
+                write(e.area, { p = p })
+                redrawTable(e, { t = now.t, p = p })
+            end
             Labs.stats.taken = Labs.stats.taken + 1
-            vlog("Labs: a guest took %d g from the lab in %s, %d g left", dp, e.key, p)
+            vlog("Labs: %s took %d g from the lab in %s (%d g were there), %d g left", Net.name(sender), dp, e.key, now.p, p)
+            if granted < dp then
+                Net.send("labno", { k = e.key, g = dp - granted }, sender)
+                refused = true
+                log("Labs: %s took %d g from the lab in %s, where only %d g were left; %d g called back", Net.name(sender), dp, e.key,
+                    now.p, dp - granted)
+            end
         end
     end
+    -- What was not taken as it came is put right in the guest's game by the host's state,
+    -- sent once the guest listens again (it keeps what it has just sent for a moment).
+    if refused then resendAt[e.key] = clock + QUIET + 1 end
     watchBox(e)
     Labs.stats.applied = Labs.stats.applied + 1
 end
@@ -454,6 +546,7 @@ Repl.on("lab", function(sender, data)
     if not on() or not World.active or not World.player() or type(data.l) ~= "table" then return end
     if World.role == "guest" then
         if sender ~= (World.host or Net.S.owner) then return end
+        heard = true
         for _, entry in ipairs(data.l) do
             if type(entry) == "table" and type(entry.k) == "string" then
                 local ok, err = pcall(takeFromHost, entry)
@@ -463,7 +556,7 @@ Repl.on("lab", function(sender, data)
     elseif World.role == "host" and World.isPeer(sender) then
         for _, entry in ipairs(data.l) do
             if type(entry) == "table" and type(entry.k) == "string" then
-                local ok, err = pcall(takeFromGuest, entry)
+                local ok, err = pcall(takeFromGuest, entry, sender)
                 if not ok then log("Labs: taking a guest's lab change failed: %s", tostring(err)) end
             end
         end
@@ -473,9 +566,30 @@ end)
 ---------------------------------------------------------------- comparing
 
 local lastTimerSent = {}   -- host: hideout key -> when its timer was last sent
+local lastAllSent = 0      -- host: when every lab's state was last sent
 
 local function entryOf(key, s, full)
     return { k = key, t = s.t, c = crewText(s.c), h = s.h, p = s.p, r = math.floor(s.r * 100 + 0.5) / 100, full = full or nil }
+end
+
+-- Host: the state of every lab floor, a few to a message. Returns how many there were.
+local function sendAll(targets)
+    local out, count = {}, 0
+    local function flush()
+        if #out > 0 then Repl.sendMany("lab", { l = out }, targets) end
+        out = {}
+    end
+    for _, e in ipairs(labs()) do
+        local s = Core.alive(e.area) and read(e.area) or nil
+        if s then
+            out[#out + 1] = entryOf(e.key, s)
+            count = count + 1
+            if #out >= PER_MESSAGE then flush() end
+        end
+    end
+    flush()
+    Labs.stats.sent = Labs.stats.sent + count
+    return count
 end
 
 local function hostLook(targets)
@@ -490,7 +604,9 @@ local function hostLook(targets)
                 else
                     local changed = s.t ~= before.t or s.h ~= before.h or s.p ~= before.p or not sameCrew(s.c, before.c)
                     local ticking = s.r ~= before.r and clock - (lastTimerSent[e.key] or -100) >= TIMER_EVERY
-                    if changed or ticking then
+                    local again = resendAt[e.key] ~= nil and clock >= resendAt[e.key]
+                    if again then resendAt[e.key] = nil end
+                    if changed or ticking or again then
                         local entry = entryOf(e.key, s)
                         -- (only a finished batch adds to the table; what guests take comes off it)
                         if s.t == before.t and s.t ~= NONE and s.p > before.p then entry.b = true end
@@ -520,6 +636,13 @@ local function hostLook(targets)
         Repl.sendMany("lab", { l = out }, targets)
         Labs.stats.sent = Labs.stats.sent + #out
     end
+    -- Only changes go out above. A message that never arrived would leave a guest with an
+    -- old state for good (a waiting lab's timer does not move, so nothing follows it):
+    -- every lab is said again now and then.
+    if clock - lastAllSent >= RESYNC then
+        lastAllSent = clock
+        sendAll(targets)
+    end
 end
 
 local function guestLook(targets)
@@ -528,6 +651,7 @@ local function guestLook(targets)
         if Core.alive(e.area) then
             local s = read(e.area)
             local before = seen[e.key]
+            if s then e.t = s.t end
             if s and not before then
                 seen[e.key] = s
             elseif s then
@@ -552,6 +676,10 @@ local function guestLook(targets)
                     if s.p < before.p then
                         entry.dp, any = before.p - s.p, true
                         q.p = clock + QUIET
+                        -- (the host may say that some of it was no longer there: see "labno")
+                        local was = taken[e.key]
+                        local g = (was and clock - was.at < TAKEN_FOR and was.g or 0) + entry.dp
+                        taken[e.key] = { g = g, t = s.t, at = clock }
                     end
                     if any then
                         out[#out + 1] = entry
@@ -578,7 +706,7 @@ end
 Core.every(0.25, function()
     if not on() then return end
     if not settled() then
-        if next(seen) ~= nil then seen, quietUntil, heldSince, fromGuestAt, lastTimerSent = {}, {}, {}, {}, {} end
+        if next(seen) ~= nil then seen, quietUntil, heldSince, fromGuestAt, lastTimerSent, resendAt = {}, {}, {}, {}, {}, {} end
         return
     end
     local targets = World.targets()
@@ -598,14 +726,22 @@ end)
 
 -- A guest's game never finishes a batch: its timer is held below the batch time. (Waiting
 -- runs the game up to twenty times faster, and the lab adds its time a few times a
--- second; the margin covers that.)
+-- second; the margin covers that.) From the first moment in the world: the kind of each
+-- lab is the one last read off the hideout, whether or not anything has been compared yet.
+local listTriedAt = -1000
 Core.onTick(function()
     -- (not at the main menu, where the world's hideouts are gone: reading one of those ends the game)
     if World.role ~= "guest" or not on() or not World.shared() then return end
+    if #list == 0 then
+        local clock = os.clock()
+        if clock - listTriedAt < 1 then return end
+        listTriedAt = clock
+        pcall(labs)
+    end
     for _, e in ipairs(list) do
-        local s = seen[e.key]
-        if s and s.t ~= NONE and Core.alive(e.area) then
-            local r = row(s.t)
+        local kind = e.t
+        if kind and kind ~= NONE and Core.alive(e.area) then
+            local r = row(kind)
             if r and r.time > HOLD_BACK then
                 pcall(function()
                     local limit = r.time - HOLD_BACK
@@ -622,18 +758,65 @@ World.listen("peer", function(id)
     if not on() or World.role ~= "host" then return end
     Core.after(2, function()
         if not World.isPeer(id) then return end
-        local out = {}
-        for _, e in ipairs(labs()) do
-            local s = Core.alive(e.area) and read(e.area) or nil
-            if s then out[#out + 1] = entryOf(e.key, s) end
-        end
-        if #out > 0 then Repl.send("lab", { l = out }, id) end
-        vlog("Labs: told the newcomer about %d lab floor(s)", #out)
+        local ok, count = pcall(sendAll, { id })
+        vlog("Labs: told the newcomer about %s lab floor(s)", ok and tostring(count) or "no")
     end)
+end)
+
+-- A guest that has heard nothing of the labs asks (the word to a newcomer can go missing).
+Net.on("labq", function(sender)
+    if not on() or World.role ~= "host" or not World.isPeer(sender) or not World.player() then return end
+    local ok, err = pcall(sendAll, { sender })
+    if not ok then log("Labs: telling %s about the labs failed: %s", Net.name(sender), tostring(err)) end
+end)
+
+local askAt = 0
+Core.every(1, function()
+    if World.role ~= "guest" or heard or not on() or not World.shared() then return end
+    local clock = os.clock()
+    if clock < askAt then return end
+    askAt = clock + 5
+    Net.send("labq", {}, World.host or Net.S.owner)
+end)
+
+-- Guest: the host did not have all the grams this game's player took off a table (another
+-- player had taken them first). They come out of the pockets again, the way the game
+-- takes an amount of something: the smallest packs first, a part of a pack if need be.
+-- Never more than this game has lately said it took.
+Net.on("labno", function(sender, data)
+    if not on() or World.role ~= "guest" or not World.active or sender ~= (World.host or Net.S.owner) then return end
+    local player = World.player()
+    local was = type(data.k) == "string" and taken[data.k] or nil
+    if not player or not was or os.clock() - was.at > TAKEN_FOR then return end
+    local grams = math.min(was.g, math.floor(tonumber(data.g) or 0))
+    local r = row(was.t)
+    if grams < 1 or not r then return end
+    was.g = was.g - grams
+    local left = grams
+    local ok, err = pcall(function()
+        local done, rest = {}, {}
+        player.InventoryComponent:UseInventoryItem(grams, { A = 0, B = 0, C = 0, D = 0 }, r.drug, done, rest)
+        left = math.max(0, math.floor(tonumber(rest.AmountLeft) or 0))
+    end)
+    pcall(function() player:refreshBackpackData() end)
+    if not ok then
+        log("Labs: %d g taken off a table after another player could not be taken back: %s", grams, tostring(err))
+        return
+    end
+    log("Labs: another player had emptied the table in %s first; %d of %d g taken out of the pockets again", data.k, grams - left, grams)
+    local Hud = package.loaded["coop.hud"]
+    if type(Hud) == "table" and Hud.toast and grams > left then
+        pcall(Hud.toast, string.format("Another player had already taken %d g off that table.", grams - left), 4)
+    end
+end)
+
+World.listen("start", function()
+    heard, askAt, taken = false, os.clock() + 4, {}
 end)
 
 World.listen("stop", function()
     seen, quietUntil, heldSince, fromGuestAt, lastTimerSent, spawned = {}, {}, {}, {}, {}, {}
+    resendAt, taken, heard, lastAllSent = {}, {}, false, 0
     list, listedAt, boxes = {}, -1000, {}
 end)
 

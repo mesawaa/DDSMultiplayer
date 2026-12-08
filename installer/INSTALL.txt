@@ -1,28 +1,94 @@
-DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.19.7
-================================================================
+DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.1-test7
+======================================================================
+
+A TEST BUILD: not a release. Everybody who plays together needs this zip.
+
+One install: the co-op mod, the new sector (The Bends), which a second mod
+in this zip, DDS Scout, builds into the map, and Kowloon City, a walled city
+south of the port (a third mod in this zip, KowloonCity).
 
 Windows only. You need Drug Dealer Simulator on Steam, and you and the host
-must be Steam friends. Up to four can play together. Everybody must have the
-same mod version (v0.19.7); the mod refuses to connect different versions.
+must be Steam friends. Up to four can play together. Everybody must have this
+same version (v0.20.1-test7); the mod refuses to connect different versions,
+and this one does not play with any other version, 0.20.0 included.
 
 
 INSTALL
 -------
 1. Close the game.
-2. Right-click the zip you downloaded > Properties. If there is an "Unblock"
-   box at the bottom, tick it and press OK.
+2. Right-click the zip you got > Properties. If there is an "Unblock" box at
+   the bottom, tick it and press OK.
 3. Right-click the zip > Extract All. Anywhere is fine (Desktop, Downloads).
 4. In the extracted folder, double-click Install.bat.
-   It finds the game, copies the mod into it and tells you the result.
+   It finds the game, copies everything into it and tells you the result.
    If Windows shows "Windows protected your PC": More info > Run anyway.
 5. Start the game from Steam.
 
 CHECK: the main menu now has a MULTIPLAYER entry below SETTINGS. Open it:
-the line under NOT IN A LOBBY starts with "Mod v0.19.7".
+the line under NOT IN A LOBBY starts with "Mod v0.20.1-test7".
 
-Updating from an older version: same steps. The installer replaces the old one
-and keeps the songs in the mod's Music folder and, from v0.19.4 on, what you
-changed in MOD OPTIONS (settings and keys).
+Updating from an older version: same steps. The installer replaces the old mod
+and keeps the songs in the mod's Music folder and what you changed in MOD
+OPTIONS (settings and keys). A DDS Scout that was installed before is moved to
+a folder "DDSScout-before-<date>" inside ue4ss, and this zip's takes its place.
+Kowloon City's files are written over; if you took the city out of the world
+(Ctrl+Shift+K), it stays out.
+
+THE TWO EXPANSIONS CAN BE SWITCHED OFF: MOD OPTIONS (F9) > SETTINGS starts
+with EXPANSIONS: "The Bends" (the new sector, its story and the DEMOS
+market) and "Kowloon walled city". A change counts after a restart of the game. In co-op the host's
+choice counts for everybody. Both are on in a fresh install. If you update
+and had changed anything in MOD OPTIONS before, both start OFF: switch them
+on there and start the game again.
+
+
+IN THIS TEST BUILD: KOWLOON CITY
+--------------------------------
+A walled city of 271 towers on the water south of the port, built into the
+map by the KowloonCity mod. Two ways in, each through a police checkpoint:
+the street south of La Ballena's mansion, and the depot's north gate. Inside
+the city's walls the police do not follow you.
+With the co-op mod it is three sale areas, West, Mid and East Kowloon, on
+Shady's map, with dead drops. The keeper behind the counter of every store
+sells, with other goods at other prices every day; Mid Kowloon has a
+furniture store and a drugstore. Others trade too: barbers, cloth and hair
+dyers, pawnbrokers, locksmiths, landlords, card keepers in the gambling rooms
+(blackjack and hold'em), and on the upper floors people who buy drugs.
+Near the gate on the first floor: slot machines with a guard.
+Hideouts: three whole top floors with a save point are in the game's hideout
+list. A landlord or locksmith sells keys; a key makes a room of its area and
+size yours, for everybody in the world. A few rooms are locked.
+ue4ss\Mods\KowloonCity\README.txt says the rest.
+In co-op every player needs the city, which is why it comes in this zip.
+
+New since test2: all of the above but the stores and slot machines, a pawn
+shop in the Bends (Otto), a fix for a crash while saving and for a crash on
+entering the city, doors that can be shut (F), REPAIR > "Redraw Kowloon" in
+MOD OPTIONS when part of the city is missing, and EXPERIMENTAL > furniture
+carried as boxes.
+
+
+WHAT IS NEW IN 0.20
+-------------------
+The Bends: a new sector east of sector B, in two areas (South Bends and North
+Bends) with clients, police, dead drops, bins, gates, an ATM, four hideouts
+(three with a save point), a pawn shop with slot machines, and a short story
+of its own that starts in South Bends' general store once North Bends is
+unlocked. The sector is built after a save has loaded or after you joined the
+host; the first time takes a little while. In co-op every player needs the
+same sector file, which is why it comes in this zip.
+
+DEMOS: a dark-net market in Shady Comm, paid in PTC and delivered to dead
+drops (for a fee to the area you name). The PTC price now moves from day to
+day and the wallet shows it.
+
+Also: a man in East Oldtown who buys junk, a keyed gate between sectors, drug
+labs checked by the host, and fixes.
+
+Playing your own single-player saves with this installed: back them up first
+(%LOCALAPPDATA%\DrugDealerSimulator\Saved\SaveGames). The sector's dead drop
+boxes and hideouts are written into a save that is saved with it. As a guest
+nothing is written to your save slots.
 
 
 JOIN THE HOST
@@ -36,9 +102,8 @@ JOIN THE HOST
 5. The first time, a "WHO ARE YOU?" screen asks you to pick a character,
    outfit, face and hair. Pick and press START.
 
-You start in the host's apartment with empty pockets, at level 1, with your
-own storyline from the beginning. Money in the bank, orders and clients are
-shared with the host.
+You start in the host's apartment with empty pockets, at level 1. Money in the
+bank, orders and clients are shared with the host.
 
 While friends are in the host's world the mod saves it every 5 minutes
 into files of its own (not save slots) and keeps the last ten. If the host's
@@ -49,39 +114,37 @@ into one of your save slots. Then host again and let the others join again.
 Everybody's character (story, level, cash and goods) is kept with the host's
 world: it is saved with every save and autosave of the host and comes back
 when that save is loaded. A guest who joins the same world again continues
-where they were in it. A new game of the host is a new start for everybody.
-
-A guest who wants a new character in the host's world: in the main menu,
-open MULTIPLAYER while in the host's lobby and click START OVER WITH A NEW
-CHARACTER (twice), then join.
-
-Sector B opens for everybody as soon as one player has opened it (level 10,
-standing in a hideout).
-
-Your own save games are not touched. Nothing you do in the host's world is
-written to your save slots.
+where they were in it.
 
 
 KEYS
 ----
+The co-op mod
 V     emote wheel (pick with the mouse)
-U     talk to Marco, who sells clothes at the white rack just right of
-      the entrance of Donald's furniture shop, and sit down at the card
-      table, a slot machine or the poker table in the night club
+U     talk to the mod's people and sit down at the card table, a slot machine
+      or the poker table in the night club
 /     chat with everybody in the lobby: type, Enter sends, Esc closes
 F7    leave the lobby
 F8    show lobby status
-F9    MOD OPTIONS (also in the pause menu): SETTINGS; REPAIR, with RELOAD
-      of a story step that is stuck; TWEAKS: changes to how the game plays,
-      each with its switch; EXPERIMENTAL: switches for new features that
-      are not fully tested yet (all off until you switch one on); and
-      KEYBINDS: every key of the mod can be changed there
+F9    MOD OPTIONS (also in the pause menu): SETTINGS, REPAIR, TWEAKS,
+      EXPERIMENTAL and KEYBINDS (every key of the mod can be changed there)
+
+Kowloon City
+Ctrl+Shift+K   the city out of the world, and in again (it stays out until
+               you bring it back, also the next time the game runs)
+Ctrl+Shift+J   to the ground in front of the city
+F              shut the nearest door, or open it away from you
+
+DDS Scout has no keys in this install: it only builds the sector. It is also
+a tool to fly around the map and build in it (ue4ss\Mods\DDSScout\README.txt).
+Deleting the file play.txt in ue4ss\Mods\DDSScout switches those tools on; a
+sector changed with them no longer matches the other players' in co-op.
 
 
 YOUR OWN MUSIC
 --------------
-This download includes the music addon. After installing, put mp3 or wav
-files in the game's folder under
+This download includes the music addon. After installing, put mp3 or wav files in
+the game's folder under
     DrugDealerSimulator\Binaries\Win64\ue4ss\Mods\DDSMultiplayer\Music
 and they join the game's street music and the night club's music. MOD OPTIONS
 (F9) has a MUSIC page, and README.txt in that folder says the rest. In co-op
@@ -111,8 +174,9 @@ Install.bat cannot find the game:
    loaded game, not in their main menu.
 
 The game crashes or something looks broken:
-   Send the host this file from the game's folder:
+   Send the host these two files from the game's folder
        DrugDealerSimulator\Binaries\Win64\ue4ss\Mods\DDSMultiplayer\ipc\mod.log
+       DrugDealerSimulator\Binaries\Win64\ue4ss\UE4SS.log
    and say what you were doing when it happened.
 
 
@@ -126,5 +190,6 @@ Steam launch options for the game must be empty.
 
 UNINSTALL
 ---------
-Delete dwmapi.dll and the ue4ss folder from that Win64 folder. Your songs are
+Delete dwmapi.dll and the ue4ss folder from that Win64 folder. To remove only
+Kowloon City, delete the folder ue4ss\Mods\KowloonCity. Your songs are
 in ue4ss\Mods\DDSMultiplayer\Music: move them out first to keep them.

@@ -62,7 +62,10 @@ Core.onTick(function()
     -- (a tag of more than one square takes longer: coop/tags.lua)
     local wide = 1
     pcall(function() wide = package.loaded["coop.tags"].holdFactor() or 1 end)
-    local want = usualHold * ((c and c.tagTime) or 1) * wide
+    -- (TAGGING in MOD OPTIONS: the seconds a tag of one square takes; the game's own: 7)
+    local base = tonumber(Core.config.TagSeconds) or 0
+    if base <= 0 then base = usualHold end
+    local want = base * ((c and c.tagTime) or 1) * wide
     pcall(function()
         if math.abs(gizmo.holdTimePlacement - want) > 0.001 then
             gizmo.holdTimePlacement = want

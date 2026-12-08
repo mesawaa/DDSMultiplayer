@@ -1,0 +1,4 @@
+{"version":1,"name":"model17","pieces":[
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/Billboards/Meshes/SM_BillboardBracedFrameLg.SM_BillboardBracedFrameLg","solid":true,"yaw":180,"kind":"mesh","sx":1,"roll":0,"y":-75.88,"x":5.43,"z":19.96},
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/Billboards/Meshes/SM_BulletinPanelLg.SM_BulletinPanelLg","solid":true,"yaw":180,"kind":"mesh","sx":1,"roll":0,"y":-71.42,"x":0,"z":109.29}
+]}

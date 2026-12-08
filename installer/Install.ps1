@@ -3,11 +3,13 @@
 # "downloaded from the internet" mark from the copied files, and checks the result.
 param([string]$Target = "", [switch]$DetectOnly)
 
-$version = "0.19.7"
+$version = "0.20.1-test7"
 $exe = "DrugDealerSimulator-Win64-Shipping.exe"
 $rel = "steamapps\common\DrugDealerSimulator\DrugDealerSimulator\Binaries\Win64"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$needed = @("dwmapi.dll", "ue4ss\UE4SS.dll", "ue4ss\Mods\DDSMultiplayer\bin\ddsmp_steam.dll", "ue4ss\Mods\DDSMultiplayer\Scripts\main.lua")
+$needed = @("dwmapi.dll", "ue4ss\UE4SS.dll", "ue4ss\Mods\DDSMultiplayer\bin\ddsmp_steam.dll", "ue4ss\Mods\DDSMultiplayer\Scripts\main.lua",
+    "ue4ss\Mods\DDSScout\Scripts\main.lua", "ue4ss\Mods\DDSScout\layouts\expansion.json",
+    "ue4ss\Mods\KowloonCity\Scripts\main.lua", "ue4ss\Mods\KowloonCity\city.kw")
 
 function Say($text, $color = "Gray") { Write-Host $text -ForegroundColor $color }
 
@@ -112,6 +114,14 @@ if (-not $same) {
         if (Test-Path -LiteralPath $old) {
             Get-ChildItem -LiteralPath $old -Force | Where-Object { $_.Name -ine "Music" -and $_.Name -ine "settings.lua" } | Remove-Item -Recurse -Force -ErrorAction Stop
         }
+        # DDS Scout (it builds the new sector): a Scout that is there already is moved aside whole,
+        # out of the Mods folder, so that a sector somebody built by hand is never written over
+        $scout = Join-Path $win64 "ue4ss\Mods\DDSScout"
+        if (Test-Path -LiteralPath $scout) {
+            $kept = Join-Path $win64 ("ue4ss\DDSScout-before-" + (Get-Date -Format "yyyy-MM-dd-HHmmss"))
+            Move-Item -LiteralPath $scout -Destination $kept -Force -ErrorAction Stop
+            Say ("The DDS Scout that was installed is kept in: " + $kept)
+        }
         Copy-Item -LiteralPath (Join-Path $here "dwmapi.dll") -Destination $win64 -Force -ErrorAction Stop
         & robocopy (Join-Path $here "ue4ss") (Join-Path $win64 "ue4ss") /E /NFL /NDL /NJH /NJS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "copying the ue4ss folder failed (robocopy code $LASTEXITCODE)" }
@@ -138,7 +148,7 @@ if ($gone.Count -gt 0) {
 }
 
 Say ""
-Say ("Installed. DDS1 CO-OP v{0} is in the game folder." -f $version) Green
+Say ("Installed. DDS1 CO-OP v{0}, DDS Scout with the new sector and Kowloon City are in the game folder." -f $version) Green
 Say ""
 Say "Start the game from Steam. The main menu has a MULTIPLAYER entry below SETTINGS;"
 Say ("open it and it says `"Mod v{0}`"." -f $version)

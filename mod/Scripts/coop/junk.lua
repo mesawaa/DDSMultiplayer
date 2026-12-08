@@ -18,7 +18,9 @@
 -- when the screen is closed any other way).
 --
 -- Every game puts its own man, table and box there; nothing of them is saved or shared
--- with the other games.
+-- with the other games. What a player leaves in the box (things that did not fit back into
+-- the pockets) is written into that player's record of the world (coop/guests.lua) and is
+-- in the box again after a load or on the next visit.
 
 local Core = require("core")
 local World = require("coop.world")
@@ -28,6 +30,8 @@ local Look = require("coop.look")
 local Repl = require("coop.repl")
 local Sync = require("coop.sync")
 local NoTag = require("coop.notag")
+local Guests = require("coop.guests")
+local json = require("json")
 
 local log, valid = Core.log, Core.valid
 
@@ -176,7 +180,7 @@ end
 
 ---------------------------------------------------------------- the man, his table and his box
 
-local fig = nil          -- { owner, p, desk, box, boxKey, dialogue }
+local fig = nil          -- { owner, p, desk, box, boxKey, dialogue, restored, keptText }
 local talking = 0
 local opened = false     -- his box is open in the inventory screen
 
@@ -233,21 +237,35 @@ local function near(player, range)
     return (l.X - MIDDLE.x) ^ 2 + (l.Y - MIDDLE.y) ^ 2 < range * range
 end
 
+-- (a step of the building that fails is written to the log: a box that is not hidden, or
+-- takes anything, or is saved with the world, is otherwise found out only in play)
+local function step(what, fn)
+    local ok, e = pcall(fn)
+    if not ok then log("Junk: %s failed: %s", what, tostring(e)) end
+    return ok
+end
+
 local function makeBox(world)
     local class = StaticFindObject(BOX_CLASS)
-    if not valid(class) then return nil end
+    if not valid(class) then
+        log("Junk: his box could not be made: the game's container class is not loaded")
+        return nil
+    end
     local box = world:SpawnActor(class, { X = MIDDLE.x, Y = MIDDLE.y, Z = MIDDLE.top + 5 }, { Pitch = 0, Yaw = 0, Roll = 0 })
-    if not valid(box) then return nil end
+    if not valid(box) then
+        log("Junk: his box could not be made: nothing was spawned")
+        return nil
+    end
     -- ours alone: never written into a save, never compared with the other games
-    pcall(function() if valid(box.RamaSave) then box.RamaSave:K2_DestroyComponent(box) end end)
-    pcall(function() box:SetActorHiddenInGame(true) end)
-    pcall(function() box:SetActorEnableCollision(false) end)
-    pcall(function() box.objName = FText(Junk.NAME) end)
-    pcall(function()
+    step("keeping his box out of the saves", function() if valid(box.RamaSave) then box.RamaSave:K2_DestroyComponent(box) end end)
+    step("hiding his box", function() box:SetActorHiddenInGame(true) end)
+    step("switching his box's collision off", function() box:SetActorEnableCollision(false) end)
+    step("naming his box", function() box.objName = FText(Junk.NAME) end)
+    step("sizing his box", function()
         box.InventoryComponent.ContainerWidth = BOX_SIZE.w
         box.InventoryComponent.ContainerHeight = BOX_SIZE.h
     end)
-    pcall(function()
+    step("setting what his box takes", function()
         local list = box.AcceptedCategories
         for i, c in ipairs(ACCEPTED) do list[i] = c end
     end)
@@ -258,17 +276,36 @@ end
 
 local function showMan(world)
     fig.p = Avatar.buildStandIn(LOOK, SPOT.x, SPOT.y, STAND, SPOT.yaw, nil, "calm")
-    pcall(function()
+    if not fig.p then
+        -- (asked for again a second from now; said once)
+        if not fig.noMan then log("Junk: the trash man could not be put at his table") end
+        fig.noMan = true
+        return
+    end
+    fig.noMan = nil
+    local why = nil
+    local ok, e = pcall(function()
         local text = dialogueText()
         local class = StaticFindObject("/Game/Interactive/dialogueInstance.dialogueInstance_C")
-        if not text or not valid(class) then return end
+        if not text then why = "the shopkeeper's talk it is made from was not found" return end
+        if not valid(class) then why = "the game's dialogue class is not loaded" return end
         local d = world:SpawnActor(class, { X = SPOT.x, Y = SPOT.y, Z = STAND }, { Pitch = 0, Yaw = 0, Roll = 0 })
-        if not valid(d) then return end
-        pcall(function() if valid(d.RamaSave) then d.RamaSave:K2_DestroyComponent(d) end end)
-        if Repl.importRaw(d, "dialogueLines", text) then fig.dialogue = d end
+        if not valid(d) then why = "nothing was spawned" return end
+        step("keeping his talk out of the saves", function() if valid(d.RamaSave) then d.RamaSave:K2_DestroyComponent(d) end end)
+        if Repl.importRaw(d, "dialogueLines", text) then
+            fig.dialogue = d
+        else
+            why = "its lines could not be set"
+            pcall(function() d:K2_DestroyActor() end)
+        end
     end)
-    pcall(function() fig.light.LightComponent:SetVisibility(true, false) end)
-    log("Junk: the trash man is at his table (dialogue %s)", tostring(fig.dialogue ~= nil))
+    if not ok then why = tostring(e) end
+    if fig.light then step("switching his lamp on", function() fig.light.LightComponent:SetVisibility(true, false) end) end
+    if fig.dialogue then
+        log("Junk: the trash man is at his table")
+    else
+        log("Junk: the trash man is at his table without his talk (%s): his box opens directly", tostring(why))
+    end
 end
 
 local function hideMan()
@@ -306,7 +343,12 @@ local function ensure()
         end)
         local okP, panels = pcall(NoTag.panels, world, ROOM, DOORS)
         fig.panels = okP and panels or {}
-        pcall(function()
+        if not okP then
+            log("Junk: the no-tag panels of his room could not be put up: %s", tostring(panels))
+        elseif #fig.panels == 0 then
+            log("Junk: the no-tag panels of his room could not be put up")
+        end
+        local okL, eL = pcall(function()
             local lamp = world:SpawnActor(StaticFindObject("/Script/Engine.StaticMeshActor"), { X = LAMP.x, Y = LAMP.y, Z = LAMP.z }, { Pitch = 0, Yaw = 0, Roll = 0 })
             lamp:SetMobility(2)
             lamp.StaticMeshComponent:SetStaticMesh(Avatar.asset(LAMP.mesh))
@@ -328,11 +370,13 @@ local function ensure()
             c:SetVisibility(false, false)
             fig.light = l
         end)
+        if not okL then log("Junk: his lamp could not be put up: %s", tostring(eL)) end
         if not ok or not valid(fig.desk) then
             log("Junk: his table could not be put up: %s", tostring(e))
             fig.failed = true
             return
         end
+        if not valid(fig.box) then log("Junk: his table stands without his box: nothing can be sold to him") end
     end
     if fig.failed then return end
     local work = atWork()
@@ -434,6 +478,50 @@ end
 
 local function keptNote(kept)
     if kept > 0 then Hud.toast(string.format("%d thing(s) did not fit in your pockets and are still in his box", kept), 5) end
+end
+
+-- What stays in his box is kept with the player's record of this world (`jk`: { { id, n,
+-- amount } }; coop/guests.lua writes the record beside the host's saves, a guest's is held
+-- by the host). The box itself is in no save and is made anew after every load: it is then
+-- given what the record holds, once, and from there on the record follows the box.
+-- (Before the player has a record in this world there is nowhere to write it.)
+local function tendKept()
+    if not fig or fig.failed or not valid(fig.box) or not Guests.ready() then return end
+    local function held()
+        local list = {}
+        for _, r in ipairs(rows(fig.box)) do list[#list + 1] = { id = r.id, n = r.n, amount = r.amount } end
+        local ok, text = pcall(json.encode, list)
+        return list, ok and text or nil
+    end
+    if not fig.restored then
+        fig.restored = true
+        local record = Guests.self()
+        local list = type(record) == "table" and type(record.jk) == "table" and record.jk or {}
+        local back = 0
+        for _, it in ipairs(list) do
+            local count = type(it) == "table" and math.floor(tonumber(it.n) or 0) or 0
+            if count >= 1 and type(it.id) == "string" then
+                local ok, e = pcall(function()
+                    local added, rest, guid = {}, {}, {}
+                    fig.box.InventoryComponent:AddItem(FName(it.id), FText(""), count, math.floor(tonumber(it.amount) or 0), NO_MIX,
+                        { A = 0, B = 0, C = 0, D = 0 }, true, false, -1, false, false, added, rest, guid)
+                end)
+                if ok then back = back + count else log("Junk: %s x%d left in his box could not be put back into it: %s", it.id, count, tostring(e)) end
+            end
+        end
+        if back > 0 then log("Junk: %d thing(s) left in his box are in it again", back) end
+        -- (what the record holds now: nothing is written until the box changes)
+        local _, text = held()
+        fig.keptText = text
+        return
+    end
+    local list, text = held()
+    if not text or text == fig.keptText then return end
+    local record = Guests.self()
+    if type(record) ~= "table" then return end
+    record.jk = #list > 0 and list or nil
+    Guests.setSelf(record)
+    fig.keptText = text
 end
 
 -- ACCEPT: he buys what is in his box; what he does not buy goes back to the player.
@@ -709,11 +797,16 @@ end)
 
 -- On the map: "Recycler", once per world (the marker is never saved: coop/hud.lua).
 local marker = nil
+local noMarker = false   -- the marker could not be made (said once)
 Core.every(1, function()
     if not live() then return end
     ensure()
+    local ok, e = pcall(tendKept)
+    if not ok then log("Junk: what is left in his box: %s", tostring(e)) end
     if active() and Hud.ready() and (not marker or not Core.alive(marker)) then
         marker = Hud.mapMarker("Recycler", "Bottles, cans, valuables. Open only during the day", MIDDLE.x, MIDDLE.y, FLOOR, Hud.MARKER_SHOP)
+        if not marker and not noMarker then log("Junk: his map marker could not be made") end
+        noMarker = marker == nil
     elseif not active() and marker then
         pcall(Hud.forgetMarker, marker)
         marker = nil
@@ -721,6 +814,7 @@ Core.every(1, function()
 end)
 
 World.listen("loading", function()
+    panel = nil          -- (made in the screen of the world that is going)
     if not live() then return end
     clear()
 end)

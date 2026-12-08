@@ -155,6 +155,7 @@ function World.ownSync()
         for key, own in pairs(ownSync) do cfg[key] = own.v end
     end
     ownSync = nil
+    pcall(Core.applyExpansions)
     log("Settings: your own co-op switches count again")
 end
 
@@ -229,7 +230,7 @@ local function sendWorld(target)
             local difficulty = 0
             pcall(function() difficulty = Core.find("difficultyManager_C").curDifficulty end)
             Net.send("world_info", { difficulty = difficulty, size = size, proto = Net.PROTOCOL, v = Net.VERSION, epoch = World.epoch,
-                sync = World.hostSync() }, target)
+                sync = World.hostSync(), exp = { Bends = Core.expansion("Bends"), Kowloon = Core.expansion("Kowloon") } }, target)
             Net.sendFile("world", path, target)
             log("World sent to %s (%d bytes)", Net.name(target), size)
             done()
@@ -326,6 +327,7 @@ local function otherVersion(v)
 end
 
 Net.on("world_info", function(sender, data)
+    if sender ~= (World.host or Net.S.owner) then return end
     pendingInfo = data
     if World.joining and sender == Net.S.owner and data.proto ~= Net.PROTOCOL then otherVersion(data.v) end
 end)
@@ -422,6 +424,8 @@ Net.onFile("world", function(sender, path)
     World.joining.startedAt = os.time()
     World.joining.epoch = pendingInfo and pendingInfo.epoch or nil
     useHostSync(pendingInfo and pendingInfo.sync or nil)
+    -- (the host's world has the Bends and Kowloon or not, as the host has them switched)
+    pcall(Core.applyExpansions, pendingInfo and pendingInfo.exp or nil)
     -- From here on what gets loaded is somebody else's world, whatever happens to the
     -- join: nothing this game saves may reach the player's own slots.
     World.foreign, foreignAt = true, os.time()
@@ -535,6 +539,7 @@ Core.every(1, function()
         Net.notify("The host did not answer.")
     elseif j.stage == "loading" and age > 120 then
         World.joining = nil
+        World.ownSync()
         Net.notify("Loading the host's world did not start.")
     elseif j.stage == "applying" then
         local stats = Core.find("statisticsManager_C")
@@ -552,6 +557,7 @@ Core.every(1, function()
             fire("start", "guest")
         elseif age > 180 then
             World.joining = nil
+            World.ownSync()
             Net.notify("Loading the host's world took too long.")
         end
     end
@@ -719,29 +725,11 @@ function World.restorePockets(stored)
     local ok, e = pcall(function()
         local p = stored
         if type(p) ~= "table" or type(p.vars) ~= "table" then return end
-        -- The keys the host's character has now stay (a door may have been added since):
-        -- they are the rows that are in the pockets at this moment.
-        local names = inventoryNames(player)
-        local now = Repl.export(player, names)
-        local keyNames = Repl.splitArray(now["InventoryComponent.ItemNames"] or "()")
+        -- (the pockets were emptied on arrival, keys and all: what was stored goes in as it is)
         local saved = Repl.splitArray(p.vars["InventoryComponent.ItemNames"] or "()")
-        local have = {}
-        for _, item in ipairs(saved) do have[item] = true end
         local out = {}
         for name, value in pairs(p.vars) do
             if type(value) == "string" then out[name] = value end
-        end
-        for _, name in ipairs(names) do
-            local mine = out[name]
-            if type(mine) == "string" and mine:sub(1, 1) == "(" then
-                local rows, theirs = Repl.splitArray(mine), Repl.splitArray(now[name] or "()")
-                if #rows == #saved and #theirs == #keyNames then
-                    for i, item in ipairs(keyNames) do
-                        if not have[item] then rows[#rows + 1] = theirs[i] end
-                    end
-                    out[name] = Repl.joinArray(rows)
-                end
-            end
         end
         Repl.import(player, out)
         if type(p.contents) == "string" then Repl.importRaw(player, "backpackItemContents", p.contents) end

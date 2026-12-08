@@ -1068,6 +1068,32 @@ local function sendAction(data)
     for _, id in ipairs(World.targets()) do Net.send("act", data, id) end
 end
 
+-- A door by its key. The registry knows only what the save system keeps; a door without a save
+-- component (the gates and doors a layout adds to the world, among others) has the key of its class
+-- and place, and is looked for among the world's doors and garage doors.
+local DOOR_CLASSES = { "/Game/Interactive/doorBase.doorBase_C", "/Game/Interactive/garageDoorBase.garageDoorBase_C" }
+local doorByKey, doorsAt = {}, -100
+
+local function findDoor(key)
+    local obj = Repl.known(key)
+    if obj then return obj end
+    if key:sub(1, 2) ~= "p:" then return Repl.find(key) end
+    obj = doorByKey[key]
+    if Core.alive(obj) then return obj end
+    if os.clock() - doorsAt >= 5 then
+        doorsAt, doorByKey = os.clock(), {}
+        for _, path in ipairs(DOOR_CLASSES) do
+            for _, d in ipairs(Core.actors(path) or {}) do
+                pcall(function() doorByKey[Repl.key(d)] = d end)
+            end
+        end
+        obj = doorByKey[key]
+        if Core.alive(obj) then return obj end
+    end
+    -- (the registry is walked through last: that takes long)
+    return Repl.find(key)
+end
+
 local function doorHook(action)
     return function(ctx)
         if applying or not World.shared() or not Core.enabled("Doors") then return end
@@ -1080,6 +1106,128 @@ end
 
 Core.Hooks.add("/Game/Interactive/doorBase.doorBase_C:openDoor", doorHook("open"))
 Core.Hooks.add("/Game/Interactive/doorBase.doorBase_C:closeDoor", doorHook("close"))
+
+-- Locks. A door or garage door a player picks is unlocked in that player's game only (the
+-- lockpick game clears `doorLocked` / `garageLocked` of what the player looks at), so the
+-- others watched it swing and found it locked when it had closed again. The lock picked here
+-- is told to the others; the game locking a picked door again (gateRefreshManager calls
+-- lockpickReset) is told as well, so a door is locked or open for everybody. The host tells
+-- a player who comes in which locks are picked.
+local picked = {}                -- key -> true: picked in this world and not locked again
+local pickWatch = nil            -- { obj, key, till }: what the player is picking now
+
+local function lockedNow(obj)
+    local ok, v = pcall(function()
+        if obj.doorLocked ~= nil then return obj.doorLocked == true end
+        return obj.garageLocked == true
+    end)
+    return ok and v == true
+end
+
+function Sync.unlocked(obj)
+    if applying or not World.shared() or not Core.enabled("Doors") or not valid(obj) then return end
+    local key = Repl.key(obj)
+    picked[key] = true
+    sendAction({ a = "unlock", k = key })
+    log("Sync: lock %s picked here, told to the others", key)
+end
+
+Core.Hooks.add("/Game/Player/playerCharacterBP.playerCharacterBP_C:startLockpickMode", function(ctx)
+    if not World.shared() or not Core.enabled("Doors") then return end
+    local player = ctx:get()
+    local obj = valid(player) and player.hoveredObject or nil
+    if valid(obj) and lockedNow(obj) then pickWatch = { obj = obj, key = Repl.key(obj), till = os.clock() + 300 } end
+end)
+
+Core.every(0.5, function()
+    local w = pickWatch
+    if not w then return end
+    if not World.shared() or not valid(w.obj) or os.clock() > w.till then
+        pickWatch = nil
+        return
+    end
+    if not lockedNow(w.obj) then
+        pickWatch = nil
+        Sync.unlocked(w.obj)
+        return
+    end
+    -- (the lock opens a second before the lockpick view closes: a few seconds more are watched)
+    local busy = false
+    pcall(function() busy = Core.player().isLockpicking == true end)
+    if not busy then w.till = math.min(w.till, os.clock() + 4) end
+end)
+
+Core.Hooks.add("/Game/Interactive/doorBase.doorBase_C:lockpickReset", function(ctx)
+    if applying or not World.shared() or not Core.enabled("Doors") then return end
+    local door = ctx:get()
+    if not valid(door) then return end
+    local key = Repl.key(door)
+    if not picked[key] or not lockedNow(door) then return end
+    picked[key] = nil
+    sendAction({ a = "lock", k = key })
+    vlog("Sync: lock %s shut again by the game, told to the others", key)
+end)
+
+-- What is not in this world yet (a piece that is built after the world has loaded) is tried
+-- again for two minutes.
+local lockLater = {}             -- key -> { lock, till }
+
+local function applyLock(key, lock, again)
+    local obj = findDoor(key)
+    if not obj then
+        if not again then lockLater[key] = { lock = lock, till = os.clock() + 120 } end
+        return false
+    end
+    lockLater[key] = nil
+    local isDoor = false
+    pcall(function() isDoor = obj.doorLocked ~= nil end)
+    if isDoor then
+        if lock then
+            if obj.canLockpick ~= true then return false end      -- (never locks what cannot be picked open again)
+            obj.doorLocked = true
+            if obj.doorIsOpen == true then obj:closeDoor() end
+        else
+            obj.doorLocked = false
+        end
+    elseif not lock then
+        obj.garageLocked = false
+    else
+        return false
+    end
+    picked[key] = (not lock) or nil
+    return true
+end
+
+World.listen("peer", function(id)
+    if World.role ~= "host" or not Core.enabled("Doors") then return end
+    local n = 0
+    for key in pairs(picked) do
+        local obj = findDoor(key)
+        if obj and not lockedNow(obj) then
+            Net.send("act", { a = "unlock", k = key }, id)
+            n = n + 1
+        else
+            picked[key] = nil
+        end
+    end
+    if n > 0 then log("Sync: %d picked lock(s) told to %s", n, Net.name(id)) end
+end)
+
+Core.every(3, function()
+    if next(lockLater) == nil then return end
+    if not World.shared() then
+        lockLater = {}
+        return
+    end
+    applying = true
+    for key, l in pairs(lockLater) do
+        local ok, done = pcall(applyLock, key, l.lock, true)
+        if (ok and done) or os.clock() > l.till then lockLater[key] = nil end
+    end
+    applying = false
+end)
+
+World.listen("stop", function() picked, pickWatch, lockLater, doorByKey, doorsAt = {}, nil, {}, {}, -100 end)
 
 ---------------------------------------------------------------- the clock
 
@@ -1177,11 +1325,21 @@ Net.on("act", function(sender, data)
     local ok, e = pcall(function()
         if data.a == "open" or data.a == "close" then
             if not Core.enabled("Doors") then return end
-            local door = Repl.find(tostring(data.k))
+            local door = findDoor(tostring(data.k))
             if not door then return end
             local wantOpen = data.a == "open"
             if door.doorIsOpen ~= wantOpen then
                 if wantOpen then door:openDoor() else door:closeDoor() end
+            end
+        elseif data.a == "unlock" or data.a == "lock" then
+            if not Core.enabled("Doors") then return end
+            local done = applyLock(tostring(data.k), data.a == "lock")
+            vlog("Sync: lock %s %s by %s: %s", tostring(data.k), data.a, Net.name(sender), done and "done" or "not found")
+            -- (a guest's action reaches the other guests through the host)
+            if World.role == "host" then
+                for _, id in ipairs(World.targets()) do
+                    if id ~= sender then Net.send("act", data, id) end
+                end
             end
         elseif data.a == "time" or data.a == "clock" then
             if not Core.enabled("Time") then return end

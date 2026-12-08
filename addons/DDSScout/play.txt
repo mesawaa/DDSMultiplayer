@@ -1,0 +1,1 @@
+With this file DDS Scout only builds its layout: no keys, no console, no tool screen. Delete it to use the tools.

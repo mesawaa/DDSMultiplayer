@@ -72,13 +72,7 @@ local function key(name) return tostring(Core.config[name] or "?") end
 
 local room = nil     -- { actors, dealer, owner }
 
-local function asset(path)
-    local o = StaticFindObject(path)
-    if valid(o) then return o end
-    pcall(function() o = LoadAsset(path) end)
-    if valid(o) then return o end
-    return nil
-end
+local asset = Core.asset
 
 -- The dealer's place on the sofa behind the table: this far from the table's middle, and
 -- this much above where the sitting animation has its seat (the shopkeepers' sitting at a

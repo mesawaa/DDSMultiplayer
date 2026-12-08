@@ -1,0 +1,9 @@
+{"version":1,"name":"model12","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":-450,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":-300,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":-150,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":0,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":150,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":300,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":450,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/slupekBarierka.slupekBarierka","yaw":0,"roll":0}
+]}

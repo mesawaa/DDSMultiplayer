@@ -1,0 +1,9 @@
+{"version":1,"name":"model6","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-38.32,"x":621.12,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":11,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":49.87,"x":-625.84,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":356,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-22.79,"x":413.28,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":356,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":6.27,"x":-2.36,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":356,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-8.26,"x":205.46,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":356,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":35.34,"x":-418.02,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_02.SM_Concrete_Fence_02","yaw":356,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.43,"y":20.81,"x":-210.19,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_03.SM_Concrete_Fence_03","yaw":356,"roll":0}
+]}

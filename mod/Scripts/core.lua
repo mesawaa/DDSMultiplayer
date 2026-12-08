@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.19.7"
+Core.VERSION = "0.20.1-test7"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -48,6 +48,51 @@ do
         end
     end
 end
+
+-- The two expansions, each with a switch of its own in config.lua (Bends, Kowloon): on unless
+-- it says false. Who comes to this version with settings of their own already (a settings.lua
+-- that says nothing of them) starts with both off, and switches them on in MOD OPTIONS.
+-- What is in the world is other mods' doing: the Scout puts the Bends' layout in unless
+-- off.txt is in its folder, the Kowloon addon its city unless out.txt is in its own. Those
+-- two files are kept as the switches say. `host`: the host's switches, for a guest in the
+-- host's world (nil: this game's own count again).
+Core.EXPANSIONS = { "Bends", "Kowloon" }
+if next(Core.kept) ~= nil then
+    for _, key in ipairs(Core.EXPANSIONS) do
+        if Core.kept[key] == nil then Core.config[key] = false end
+    end
+end
+local expansionHost = nil
+function Core.expansion(name)
+    if expansionHost and expansionHost[name] ~= nil then return expansionHost[name] == true end
+    return Core.config[name] ~= false
+end
+function Core.applyExpansions(host)
+    expansionHost = type(host) == "table" and host or nil
+    local function exists(path)
+        local f = io.open(path, "r")
+        if f then f:close() end
+        return f ~= nil
+    end
+    local function there(dir) return exists(dir .. "/enabled.txt") end
+    local function put(path, text)
+        local f = io.open(path, "w")
+        if f then f:write(text) f:close() end
+    end
+    local scout, city = Core.MOD_DIR .. "/../DDSScout", Core.MOD_DIR .. "/../KowloonCity"
+    if there(scout) then
+        if Core.expansion("Bends") then os.remove(scout .. "/off.txt")
+        elseif not exists(scout .. "/off.txt") then put(scout .. "/off.txt", "The Bends are switched off in the co-op mod's options.\n") end
+    end
+    if there(city) then
+        local on = Core.expansion("Kowloon")
+        if on == exists(city .. "/out.txt") then
+            if on then os.remove(city .. "/out.txt") else put(city .. "/out.txt", "Kowloon is switched off in the co-op mod's options.\n") end
+            put(city .. "/cmd.txt", on and "on" or "off")
+        end
+    end
+end
+pcall(Core.applyExpansions)
 
 function Core.log(fmt, ...)
     local ok, text = pcall(string.format, fmt, ...)
@@ -120,6 +165,14 @@ function Core.dynMaterial(outer, base, name)
     end
     if midFlags then return KML:CreateDynamicMaterialInstance(outer, base, n, 0) end
     return KML:CreateDynamicMaterialInstance(outer, base, n)
+end
+
+-- The mix of an item that is no substance, as InventoryComponent:AddItem wants it. Every field has to be there:
+-- a struct handed over as an empty table leaves its text field without a value, and the game cannot write a save
+-- while an inventory holds such an item.
+function Core.noMix()
+    return { SubstanceForm_10_C925520C4AB9EFE7114FA789E8C6ED6A = 0, Humidity_13_89BE6EF14389F8190C5A7FA273040A2B = 0.0,
+        SubstanceName_16_B4DFC395423C963522E86AA3E95B2CFB = FText("") }
 end
 
 -- After a world load the engine keeps the old, destroyed actors around until its next
@@ -196,6 +249,24 @@ function StaticFindObject(path, ...)
         return o
     end
     return findObject(path, ...)
+end
+
+-- An asset of the game (a model, a material, a picture, a sound) by its full path. The engine's loader
+-- answers in a fraction of a millisecond; a search of the engine's objects by name takes six to thirty
+-- in this game, which is a long frame when a room of a hundred pieces is put up. What the loader does
+-- not know (a class, an object that is no asset) is searched for as before. Nothing is kept here: the
+-- engine frees an asset once nothing in the world uses it.
+function Core.asset(path)
+    local o = nil
+    if path:sub(-2) ~= "_C" then
+        pcall(function() o = LoadAsset(path) end)
+        if Core.valid(o) then return o end
+    end
+    o = StaticFindObject(path)
+    if Core.valid(o) then return o end
+    pcall(function() o = LoadAsset(path) end)
+    if Core.valid(o) then return o end
+    return nil
 end
 
 function Core.statics() return Core.object("/Script/Engine.Default__GameplayStatics") end
@@ -424,12 +495,20 @@ function Core.enabled(feature)
     return not sync or sync[feature] ~= false
 end
 
--- True when the player has opted in to a feature that is not fully tested yet (the
--- Experimental table of config.lua, the EXPERIMENTAL page of MOD OPTIONS; default off).
--- The features are listed in coop/experimental.lua.
+-- True when a switch of the EXPERIMENTAL or TWEAKS page of MOD OPTIONS is on (the
+-- Experimental table of config.lua). The features are listed in coop/experimental.lua.
+-- Without a word in config.lua a feature is off, the ones of SWITCH_ON are on. ALWAYS: what
+-- has left the list and is part of the mod now (a word left in config.lua does nothing).
+Core.SWITCH_ON = { DeliveryList = true, ClientMarks = true, AutoMark = true, DanceFloor = true }
+Core.ALWAYS = { UseWithF = true, PlayerStacking = true }
+function Core.switchDefault(feature) return Core.SWITCH_ON[feature] == true end
 function Core.experimental(feature)
+    if Core.ALWAYS[feature] then return true end
     local e = Core.config.Experimental
-    return type(e) == "table" and e[feature] == true
+    local v = nil
+    if type(e) == "table" then v = e[feature] end
+    if v == nil then return Core.SWITCH_ON[feature] == true end
+    return v == true
 end
 
 ---------------------------------------------------------------- hooks
@@ -509,6 +588,7 @@ function Hooks.ensure()
     if owner ~= lastOwner then
         lastOwner = owner
         round = n * 2
+        for _, h in ipairs(Hooks.list) do h.absent = nil end
     end
     if round > 0 then
         for _ = 1, math.min(2, round) do
@@ -518,14 +598,23 @@ function Hooks.ensure()
         end
         return
     end
+    -- A lookup that finds nothing is the slow kind (about fifty milliseconds): one every
+    -- few seconds was a hitch every few seconds for as long as any function was missing.
+    -- A function of a class that is loaded but does not have it (a function of the game's
+    -- other engine version) is not asked for again in this world; one whose class is not
+    -- loaded yet is asked for by its class, one hook at a time and seldom.
     local now = os.clock()
-    if now - lastWaiting < 4 then return end
+    if now - lastWaiting < 8 then return end
     lastWaiting = now
     for _ = 1, n do
         cursor = cursor % n + 1
         local h = Hooks.list[cursor]
-        if not h.addr then
+        if not h.addr and not h.absent then
+            local first = type(h.path) == "table" and h.path[1] or h.path
+            local class = type(first) == "string" and first:match("^(.-):") or nil
+            if class and not Core.valid(StaticFindObject(class)) then return end
             ensureOne(h)
+            if not h.addr and class then h.absent = true end
             return
         end
     end

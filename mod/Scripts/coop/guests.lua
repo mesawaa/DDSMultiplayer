@@ -106,7 +106,8 @@ end
 World.onLoaded = function(path)
     local data = readFile(World.companion(path))
     if data and type(data.world) == "string" and type(data.players) == "table" then
-        Guests.world = { id = data.world, players = data.players, self = type(data.self) == "table" and data.self or nil }
+        Guests.world = { id = data.world, players = data.players, self = type(data.self) == "table" and data.self or nil,
+            extra = type(data.extra) == "table" and data.extra or nil }
         Guests.stats.read = Guests.stats.read + 1
         log("Characters: %d player(s) of this world loaded with the save", count(data.players))
     else
@@ -119,18 +120,27 @@ World.onSaved = function(path)
     local companion = World.companion(path)
     if not companion or World.foreign or World.role == "guest" then return end
     local w = ensure()
-    if next(w.players) == nil and not w.self then
+    if next(w.players) == nil and not w.self and not (w.extra and next(w.extra)) then
         -- a save of a world without guests must not keep the characters of whatever was
         -- in this place before
         os.remove(companion)
         return
     end
-    if writeFile(companion, { v = 1, world = w.id, players = w.players, self = w.self }) then
+    if writeFile(companion, { v = 1, world = w.id, players = w.players, self = w.self, extra = w.extra }) then
         Guests.stats.written = Guests.stats.written + 1
         vlog("Characters: %d player(s) written with %s", count(w.players), tostring(path):match("[^/\\]+$") or "?")
     else
         log("Characters: could not write %s", companion)
     end
+end
+
+-- What other modules keep with the world (the host's own game, also in single player): a
+-- table per name, written with the save's companion and read back with it.
+function Guests.worldData(name)
+    local w = ensure()
+    w.extra = w.extra or {}
+    if type(w.extra[name]) ~= "table" then w.extra[name] = {} end
+    return w.extra[name]
 end
 
 -- A new game has no characters (and nothing bought yet: Guests.newGame).
@@ -196,10 +206,30 @@ Repl.on("gup", function(sender, data, name)
     local r = type(w.players[key]) == "table" and w.players[key] or {}
     w.players[key] = r
     r.name, r.at = tostring(name or Net.name(sender)), os.time()
-    if type(data.s) == "table" then r.story = data.s end
+    -- A player's level and skills are in the story (separate storylines) or kept by
+    -- themselves (`sheet`, one storyline for everybody). A world can change from one to the
+    -- other between visits, and whichever the next visit reads must be the latest: what
+    -- comes in for the one is also written into the other, where there is one.
+    if type(data.s) == "table" then
+        r.story = data.s
+        local stats = type(data.s.extra) == "table" and data.s.extra.statisticsManager_C or nil
+        if type(stats) == "table" and type(r.sheet) == "table" then
+            for name in pairs(r.sheet) do
+                if type(stats[name]) == "string" then r.sheet[name] = stats[name] end
+            end
+        end
+    end
     if type(data.p) == "table" then r.pockets = data.p end
     if type(data.c) == "table" then r.c = data.c end
-    if type(data.k) == "table" then r.sheet = data.k end
+    if type(data.k) == "table" then
+        r.sheet = data.k
+        local stats = type(r.story) == "table" and type(r.story.extra) == "table" and r.story.extra.statisticsManager_C or nil
+        if type(stats) == "table" then
+            for name, text in pairs(data.k) do
+                if type(name) == "string" and type(text) == "string" then stats[name] = text end
+            end
+        end
+    end
     noLegacy[key] = nil
     Guests.stats.updates = Guests.stats.updates + 1
 end)
@@ -300,9 +330,10 @@ function Guests.self()
     return Guests.world and Guests.world.self or nil
 end
 function Guests.ready() return World.role ~= "guest" or Guests.received end
--- What other modules keep in that record (the wall quest's step, the Shady Comm picture)
--- stays when the record is written anew as a whole (coop/look.lua does).
-Guests.kept = { "wq", "pic", "fl" }
+-- What other modules keep in that record (the wall quest's step, the Shady Comm picture,
+-- what is left in the trash man's box) stays when the record is written anew as a whole
+-- (coop/look.lua does).
+Guests.kept = { "wq", "pic", "fl", "jk" }
 function Guests.setSelf(record)
     local old = Guests.self()
     if type(record) == "table" and type(old) == "table" then

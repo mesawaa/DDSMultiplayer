@@ -1,0 +1,6 @@
+{"version":1,"name":"model16","pieces":[
+{"sy":1.1,"sz":1.1,"pitch":0,"mesh":"/Game/Fence_Concrete/Meshes/SM_Fence_Concrete_b.SM_Fence_Concrete_b","solid":true,"yaw":285,"kind":"mesh","sx":1.1,"roll":0,"y":-0.76,"x":-59.12,"z":0.75},
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/Interactive/FenceDoors/fenceIndustrialPart02Wicket.fenceIndustrialPart02Wicket","solid":true,"yaw":294,"kind":"mesh","sx":1,"roll":0,"y":-7.02,"x":-80.82,"z":24.56},
+{"sy":0.620921,"sz":0.620921,"pitch":0,"mesh":"/Game/Fence_Concrete/Meshes/SM_Fence_Concrete_slab_a.SM_Fence_Concrete_slab_a","solid":true,"yaw":295,"kind":"mesh","sx":0.620921,"roll":0,"y":-72.15,"x":-226.35,"z":225.38},
+{"sy":1.1,"sz":1.1,"pitch":0,"mesh":"/Game/Fence_Concrete/Meshes/SM_Fence_Concrete_pole_a.SM_Fence_Concrete_pole_a","solid":true,"yaw":306,"kind":"mesh","sx":1.1,"roll":0,"y":-74.18,"x":-230.2,"z":0.89}
+]}

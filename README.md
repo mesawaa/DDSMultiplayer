@@ -22,6 +22,7 @@ compiled code, the Steam bridge DLL and the DLL of the optional music addon.
 | `ue4ss/Mods/DDSMultiplayer/Scripts/coop/music.lua`, `ue4ss/Mods/DDSMultiplayer/Music/README.txt` | The music addon's script and the text of its folder. | `mod/Scripts/coop/music.lua`, `mod/Music/` here |
 | `dwmapi.dll`, `ue4ss/UE4SS.dll` | UE4SS v3.0.1 (experimental), the script loader the mod runs on. Not part of this project. | https://github.com/UE4SS-RE/RE-UE4SS |
 | `ue4ss/UE4SS-settings.ini`, `ue4ss/Mods/mods.txt` and UE4SS's own stock mods | UE4SS's configuration and bundled Lua mods. | UE4SS |
+| `ue4ss/Mods/DDSScout/**`, `ue4ss/Mods/KowloonCity/**` (test builds) | The Bends' layout and the tool that places it; the Kowloon city addon. Plain Lua and data. | `addons/` here |
 | `Install.bat`, `Install.ps1`, `DDSMultiplayer-INSTALL.txt` | Optional installer: finds the game folder and copies the files into it. Plain text. | `installer/` here |
 
 Nothing else is compiled. There is no executable, and the mod downloads nothing.
@@ -117,6 +118,8 @@ mod/Music/         README.txt of the folder for the player's own songs
 steam-bridge/      the bridge (Rust): Cargo.toml, Cargo.lock, src/lib.rs
 audio-addon/       the music addon's DLL (Rust): Cargo.toml, Cargo.lock, src/lib.rs, src/audio.rs
 installer/         Install.bat, Install.ps1, INSTALL.txt, MusicAddon-INSTALL.txt
+addons/DDSScout/   the layout tool that puts The Bends into the world in the test builds (play-only there)
+addons/KowloonCity/ the Kowloon city addon of the test builds: its script and the generated city files
 ```
 
 ## Credits

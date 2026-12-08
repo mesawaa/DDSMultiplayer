@@ -1,0 +1,4 @@
+{"version":1,"name":"model10","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":0,"x":14.99,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/wallConcreteSimplePillar.wallConcreteSimplePillar","yaw":0,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1.77156,"z":-153.27,"y":18.63,"x":-0.16,"sy":1.77156,"sx":1.77156,"mesh":"/Game/SovietHousehold/Meshes/Objects/SM_Hood01Hose.SM_Hood01Hose","yaw":180,"roll":0}
+]}

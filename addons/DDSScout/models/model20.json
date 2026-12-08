@@ -1,0 +1,4 @@
+{"version":1,"name":"model20","pieces":[
+{"sy":1,"sz":1,"pitch":0,"mesh":"/Game/StaticMeshes/StreetProps/horseStatueBottom.horseStatueBottom","solid":true,"yaw":15,"kind":"mesh","sx":1,"roll":0,"y":3.8,"x":14.19,"z":0},
+{"sy":7.40025,"sz":7.40025,"pitch":0,"mesh":"/Game/Statues_Collection/Meshes/SM_Grief_Statue.SM_Grief_Statue","solid":true,"yaw":0,"kind":"mesh","sx":7.40025,"roll":0,"y":3.8,"x":59.19,"z":104.47}
+]}

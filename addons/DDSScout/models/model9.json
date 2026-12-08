@@ -1,0 +1,4 @@
+{"version":1,"name":"model9","pieces":[
+{"kind":"mesh","pitch":316,"solid":true,"sz":1,"z":482.92,"y":-20.55,"x":-336.26,"sy":1,"sx":1,"mesh":"/Game/OldSchoolPlaygroundGear/Meshes/SM_Carousel_A.SM_Carousel_A","yaw":195,"roll":65},
+{"kind":"mesh","pitch":300,"solid":true,"sz":1,"z":302.03,"y":-5.73,"x":168.74,"sy":1,"sx":1,"mesh":"/Game/OldSchoolPlaygroundGear/Meshes/SM_Carousel_B.SM_Carousel_B","yaw":195,"roll":75}
+]}

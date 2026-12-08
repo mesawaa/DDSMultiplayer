@@ -478,9 +478,17 @@ end
 -- A colour of an outfit: the body name "MESH#MATERIAL" puts the game's material MATERIAL
 -- (one of CitizenNPC/CharacterParts/Materials) on every slot of the mesh that is not skin.
 local CLOTH = "/Game/CitizenNPC/CharacterParts/Materials/"
+-- "MESH#MATERIAL@RRGGBB" (or "MESH@RRGGBB"): the outfit dyed, its main colour replaced by
+-- that one (coop/kshop.lua, the cloth dyers).
 local function splitBody(body)
-    local meshName, colour = tostring(body):match("^([^#]+)#?(.*)$")
-    return meshName, colour ~= "" and colour or nil
+    local plain, dye = tostring(body):match("^([^@]*)@?(%x*)$")
+    local meshName, colour = tostring(plain or body):match("^([^#]+)#?(.*)$")
+    return meshName, colour ~= "" and colour or nil, (dye and #dye == 6) and dye or nil
+end
+local function dyeColour(hex)
+    if not hex then return nil end
+    local function ch(i) return ((tonumber(hex:sub(i, i + 1), 16) or 0) / 255) ^ 2.2 end
+    return { R = ch(1), G = ch(3), B = ch(5), A = 1 }
 end
 Avatar.splitBody = splitBody
 
@@ -506,8 +514,63 @@ local TINTS = {
 }
 Avatar.TINTS = TINTS
 
-local function applyColour(comp, colour)
-    if not colour then return end
+-- Which of a material's colours a cloth dyer's vat replaces: by body name without the dye
+-- ("MESH" or "MESH#MATERIAL"), a list of the material's colour names; false: this outfit
+-- does not take a dye. Not listed: the first colour.
+local FIRST = { "R: Primary" }
+local SECOND, THIRD = { "G: Details 1" }, { "B: Details 2" }
+local STRIPED = { "C" }
+local DYE = {
+    -- (the first colour of these is the trousers: the top takes the dye)
+    SK_ma_sport_01_a = { "G: Details 1", "B: Details 2" }, SK_ma_sport_01_b = { "G: Details 1", "B: Details 2" },
+    SK_ma_sport_01_c = { "G: Details 1", "B: Details 2" },
+    SK_ma_waiter_01 = SECOND,                                    -- the vest
+    ["SK_ma_construction_worker_02_b#MI_construction_worker_01"] = { "R: Primary", "B: Details 2" },
+    SK_fe_casual_02_a = THIRD, SK_fe_casual_02_b = THIRD, SK_fe_casual_02_d = THIRD,
+    SK_fe_clerk_01 = THIRD, SK_fe_sport_02_b = THIRD,
+    -- (the striped tops have their colour under another name; the cut that comes striped has
+    -- it without a material named)
+    ["SK_fe_casual_02_a#MI_fe_casual_03"] = STRIPED, ["SK_fe_casual_02_b#MI_fe_casual_03"] = STRIPED,
+    ["SK_fe_casual_02_d#MI_fe_casual_03"] = STRIPED, ["SK_fe_clerk_01#MI_fe_casual_03"] = STRIPED,
+    SK_fe_casual_02_c = STRIPED,
+    ["SK_fe_casual_02_c#MI_fe_casual_01"] = THIRD, ["SK_fe_casual_02_c#MI_fe_casual_01_dark"] = THIRD,
+    ["SK_fe_casual_02_c#MI_fe_casual_01_yellow"] = THIRD,
+    SK_fe_business_01_a = SECOND,                                -- the jacket
+}
+Avatar.DYE = DYE
+function Avatar.dyeChannels(body)
+    local meshName, colour = splitBody(body)
+    -- (a part that is no outfit, a hairstyle or a cap in a colour, comes without a mesh name)
+    if not meshName then return FIRST end
+    local c = DYE[meshName .. (colour and ("#" .. colour) or "")]
+    if c == nil then c = DYE[meshName] end
+    if c == nil then return FIRST end
+    return c
+end
+function Avatar.takesDye(body) return Avatar.dyeChannels(body) ~= false end
+
+local function applyColour(comp, colour, dye, meshName)
+    local channels = Avatar.dyeChannels((meshName or "") .. (colour and ("#" .. colour) or ""))
+    if Avatar.dyeTest and dye and Avatar.dyeTest[dye] then channels = Avatar.dyeTest[dye] end
+    if not channels then dye = nil end
+    dye = dyeColour(dye)
+    local function paint(d)
+        for _, name in ipairs(channels or FIRST) do d:SetVectorParameterValue(FName(name), dye) end
+    end
+    if not colour then
+        if not dye then return end
+        -- (the outfit in the colour it comes in, dyed)
+        for i = 0, comp:GetNumMaterials() - 1 do
+            local cur = comp:GetMaterial(i)
+            local n = valid(cur) and cur:GetFName():ToString() or ""
+            if n ~= "" and not n:find("skin", 1, true) and not n:find("_body_", 1, true) and not n:find("hair", 1, true) and not n:find("eye", 1, true)
+                and not n:find("vest", 1, true) and not n:find("apron", 1, true) and not n:find("teeth", 1, true) and not n:find("Tear", 1, true) then
+                local d = comp:CreateDynamicMaterialInstance(i, cur, FName("None"))
+                if valid(d) then paint(d) end
+            end
+        end
+        return
+    end
     local hair = HAIR_MATERIALS[colour] == true
     -- (a glasses frame's colour, "SK_ma_glass_03#MI_glass_dark2": on the frame's slots only,
     -- the lenses keep their glass)
@@ -519,11 +582,12 @@ local function applyColour(comp, colour)
         log("Outfit colour %s is not available", colour)
         return
     end
-    local function put(i)
-        if not tint then return comp:SetMaterial(i, m) end
+    local function put(i, dyed)
+        if not tint and not dyed then return comp:SetMaterial(i, m) end
         local d = comp:CreateDynamicMaterialInstance(i, m, FName("None"))
         if not valid(d) then return end
-        for name, v in pairs(tint.vectors or {}) do d:SetVectorParameterValue(FName(name), v) end
+        for name, v in pairs(tint and tint.vectors or {}) do d:SetVectorParameterValue(FName(name), v) end
+        if dyed then paint(d) end
     end
     for i = 0, comp:GetNumMaterials() - 1 do
         local cur = comp:GetMaterial(i)
@@ -534,7 +598,7 @@ local function applyColour(comp, colour)
         elseif frame then
             if n:sub(1, 8) == "MI_glass" then put(i) end
         elseif not n:find("skin", 1, true) and not n:find("_body_", 1, true) and not n:find("vest", 1, true) and not n:find("apron", 1, true)
-            and not n:find("hair", 1, true) and not n:find("eye", 1, true) then put(i) end
+            and not n:find("hair", 1, true) and not n:find("eye", 1, true) then put(i, dye ~= nil) end
     end
 end
 
@@ -546,7 +610,7 @@ local function build(look, pos, name)
     local world = player:GetWorld()
     local p = { actors = {}, x = pos.x, y = pos.y, z = pos.z, yaw = pos.yaw, tx = pos.x, ty = pos.y, tz = pos.z, tyaw = pos.yaw, speed = 0 }
     local ok, e = xpcall(function()
-        local meshName, colour = splitBody(look.body)
+        local meshName, colour, dye = splitBody(look.body)
         local female = isFemale(meshName)
         p.female, p.skel, p.followers = female, female and "f" or nil, {}
         p.bodyMesh = meshName
@@ -572,9 +636,9 @@ local function build(look, pos, name)
             part.SkeletalMeshComponent:SetMasterPoseComponent(comp, false)
             part:K2_AttachToActor(body, FName("None"), 2, 2, 2, false)
             p.followers[#p.followers + 1] = part.SkeletalMeshComponent
-            pcall(applyColour, part.SkeletalMeshComponent, colour)
+            pcall(applyColour, part.SkeletalMeshComponent, colour, dye, meshName)
         else
-            pcall(applyColour, comp, colour)
+            pcall(applyColour, comp, colour, dye, meshName)
         end
         for _, partName in ipairs(look.parts) do
             -- a part may come in another colour too ("Hats_Hair/SK_ma_hat_cap_01#MI_hat_cap_01_darkblue")
@@ -593,7 +657,10 @@ local function build(look, pos, name)
                 part.SkeletalMeshComponent:SetMasterPoseComponent(comp, false)
                 part:K2_AttachToActor(body, FName("None"), 2, 2, 2, false)
                 p.followers[#p.followers + 1] = part.SkeletalMeshComponent
-                if partColour then pcall(applyColour, part.SkeletalMeshComponent, partColour) end
+                if partColour then
+                    local done, why = pcall(applyColour, part.SkeletalMeshComponent, partColour)
+                    if not done then log("Puppet part %s: its colour: %s", partName, tostring(why)) end
+                end
                 if only and only ~= "" then
                     local c = part.SkeletalMeshComponent
                     for i = 0, c:GetNumMaterials() - 1 do
@@ -1328,6 +1395,15 @@ end
 local pursuers = {}        -- policemen currently alerted near our player
 local pursuersDue = 0
 
+-- An officer the other games have themselves is not drawn there a second time: the guard of
+-- a checkpoint (every game has its own, in the same place) and a patrol officer that is
+-- copied between the games (coop/pop.lua).
+local function elsewhereToo(cop)
+    if cop:GetClass():GetFName():ToString() == "PM_CheckpointGuard_C" then return true end
+    local Pop = package.loaded["coop.pop"]
+    return type(Pop) == "table" and Pop.inOtherGames ~= nil and Pop.inOtherGames(cop) == true
+end
+
 -- Looking through every policeman is slow, so the list is refreshed only now and then.
 local function refreshPursuers(loc)
     pursuers = {}
@@ -1335,7 +1411,7 @@ local function refreshPursuers(loc)
     local found = {}
     for _, cop in ipairs(Core.actors("/Game/Skeletal/NPC/Policeman/PolicemanBaseClass.PolicemanBaseClass_C") or FindAllOf("PolicemanBaseClass_C") or {}) do
         pcall(function()
-            if Core.alive(cop) and (cop.alerted or cop.suspectMode) then
+            if Core.alive(cop) and (cop.alerted or cop.suspectMode) and not elsewhereToo(cop) then
                 local c = cop:K2_GetActorLocation()
                 local d = (c.X - loc.X) ^ 2 + (c.Y - loc.Y) ^ 2 + (c.Z - loc.Z) ^ 2
                 if d <= POLICE_RANGE * POLICE_RANGE then found[#found + 1] = { cop = cop, d = d, id = cop:GetAddress() % 1000000007 } end

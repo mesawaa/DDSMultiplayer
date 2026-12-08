@@ -1,0 +1,84 @@
+# The game's levels and the box their things sit in (measured in the running game, every level loaded).
+# name, things, then the box: X from, Y from, Z from, X to, Y to, Z to. 100 units = 1 m.
+# 'scout level NAME' in the console flies to the middle of a box. 'theCity' is the whole map, 'baseMap' the base under it.
+# Levels with 0 things have nothing placed in them.
+
+Audio	78	-8926	-32067	-961	28356	9893	899
+Marcin	0
+SectorC_WIP	0
+baseMap	1298	-17320	-30590	-980	34197	28305	1135
+playerApartment	0
+stream_BallenaMansion	49	-15203	-13014	100	-10204	-7885	100
+stream_abandonedFarm	11	-280	17945	90	3948	20950	190
+stream_badAsia	254	19770	1924	99	28597	12233	1129
+stream_badAsia_abandoned	68	19015	3435	100	19735	5540	965
+stream_badAsia_desert	23	25097	-107	100	28328	2920	709
+stream_badAsia_yards	59	19960	3389	95	23890	6915	785
+stream_badAsia_yards2	67	19547	7009	90	23628	11225	785
+stream_badAsia_yards3	68	25617	3082	100	28595	11585	1011
+stream_ballenaClub	257	14283	-9033	-310	16345	-7675	400
+stream_cemetery	167	11809	4870	81	18653	11178	372
+stream_deadtown	172	8791	-6655	95	19655	5689	1070
+stream_deadtownEast	77	12405	3531	95	17520	5328	1018
+stream_deadtownFar_Desert	32	19736	-5948	90	26015	-3065	335
+stream_deadtownFar_Yards	70	19007	-2060	90	21137	3263	817
+stream_deadtownMid	71	13040	-1357	45	17535	1980	1070
+stream_deadtownWest	83	12785	-6326	95	17667	-3265	1108
+stream_desert	14	-17290	9880	-20	-5634	22586	890
+stream_desert_farm	0
+stream_desert_port	114	-18257	8960	-515	-11265	14060	1190
+stream_desert_portInteriors	74	-16485	9515	150	-14560	11805	1030
+stream_docks	0
+stream_docks_garages	33	-7370	-330	100	-5640	3120	391
+stream_docks_technical	12	-9436	-6385	100	-5970	-4569	285
+stream_docks_warehouse	8	-8121	-1910	75	-7096	-1303	485
+stream_downtown	206	-2737	-14745	71	12645	-574	1068
+stream_downtown_interiors01	14	9425	-9509	91	10310	-8370	710
+stream_downtown_interiors02	18	9423	-11270	95	10305	-9895	705
+stream_downtown_interiors03	9	9315	-5911	89	10353	-3819	420
+stream_eastDetails	43	11340	14425	100	12685	20500	1340
+stream_kennel	114	1700	-12573	90	7823	-3834	1115
+stream_kennel_gasStation	192	5342	-7486	103	7477	-5084	430
+stream_oldMarket	98	-6084	-14058	100	200	-7535	435
+stream_oldMarket_farDetail	4	-4840	-10894	100	-1025	-9220	300
+stream_oldMarket_furnitureStore	40	-2120	-13070	-55	-840	-11980	462
+stream_oldMarket_shopInteriors	17	-6638	-10992	100	-4373	-9600	280
+stream_oldMarket_squareDetails	57	-4276	-10545	100	-465	-7550	755
+stream_oldMarket_streetDetails	39	-6800	-12969	100	-4820	-7845	313
+stream_oldTown	33	-4800	-3452	100	1815	2945	925
+stream_oldTownEast	115	-2161	1064	60	3867	8775	1151
+stream_oldTownEast_Abandoned	27	2885	3853	135	3399	4686	196
+stream_oldTownEast_BasketCourt	13	-3080	1143	103	-1230	2060	167
+stream_oldTownEast_Block01	23	-40	6365	85	840	8500	695
+stream_oldTownEast_Block02	16	-1805	6410	80	-760	7275	995
+stream_oldTownEast_Block03	21	-825	1035	100	120	2500	420
+stream_oldTownEast_Playground	6	-259	3904	100	1301	6015	201
+stream_oldTownEast_farDetails	0
+stream_oldTownEast_garages	5	-2304	4001	100	-381	4912	412
+stream_oldTownEast_square	41	2060	4905	95	3461	8366	195
+stream_oldTown_Yard01	38	-2405	-2618	95	-360	-722	450
+stream_oldTown_Yard02	26	339	-2632	100	2370	-550	440
+stream_oldTown_farDetails	18	-2810	-3495	70	485	-1175	700
+stream_pharmacy	87	11784	-5505	110	12390	-4280	315
+stream_river	0
+stream_sewagePlant	53	-16074	-25131	0	0	0	495
+stream_slums	50	-733	9559	20	6322	15434	1035
+stream_slums_smallDetails	70	-762	10411	-25	5998	15435	353
+stream_stink	130	-7985	-22630	53	323	-9292	1012
+stream_stink_Blocks	41	-5784	-22200	100	-3709	-20089	485
+stream_stink_Yard01	37	-5010	-15220	-135	-3100	-12985	775
+stream_stink_Yard02	29	-8371	-18324	100	-6535	-16645	386
+stream_stink_Yard03	40	-4719	-18635	100	-3200	-17155	846
+stream_stink_Yard04	49	-2039	-18593	100	-1010	-16750	899
+stream_stink_construction	22	-855	-23816	-207	159	-20662	277
+stream_stink_sewagePlantSmall	23	-15317	-24803	100	-12927	-23384	521
+stream_supermarket	74	4530	2470	96	8975	9800	633
+stream_supermarketInterior	28	3608	-3265	110	5775	-1535	150
+stream_supermarketSquare	54	4032	-3720	-199	9660	780	560
+stream_twoTowers	76	-4935	-7785	185	-15	-6060	1720
+stream_twoTowers_farDetail	2	-3495	-7570	1515	-3495	-6595	1515
+stream_twoTowers_interiorsLeft	28	-1502	-7600	410	-501	-6590	1602
+stream_twoTowers_interiorsRight	25	-3500	-7580	100	-2130	-6550	1606
+stream_twoTowers_smallBuildings	57	-3250	-6521	100	210	-5001	700
+theCity	17402	-166596	-135004	-9172	209973	165216	60300
+underground	1504	-9246	-19500	-890	21949	11100	200

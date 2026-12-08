@@ -60,7 +60,28 @@ end
 -- Which shared family an NPC belongs to, or nil if it is not part of the street population.
 local function family(actor)
     local name = actor:GetClass():GetFName():ToString()
-    if name:find("^streetPerson") then return "street" end
+    if name:find("^streetPerson") then
+        -- (the Kowloon addon's people are street people too, but that mod makes them in each game
+        -- for itself: they are not passers-by to share, count or take away)
+        local K = package.loaded["coop.kowloon"]
+        if K and K.holds then
+            local ok, inside = pcall(function()
+                local l = actor:K2_GetActorLocation()
+                return K.holds(l.X, l.Y)
+            end)
+            if ok and inside then return nil end
+        end
+        -- (nor is the pawnbroker of the Bends, who stands in his shop: coop/pawn.lua)
+        local Pawn = package.loaded["coop.pawn"]
+        if Pawn and Pawn.holds then
+            local ok, inside = pcall(function()
+                local l = actor:K2_GetActorLocation()
+                return Pawn.holds(l.X, l.Y)
+            end)
+            if ok and inside then return nil end
+        end
+        return "street"
+    end
     if name == "PM_PatrolLead_C" or name == "PM_PatrolPartner_C" then return "police" end
     if name == "sampleClientBP_C" then return "sample" end
     return nil
@@ -841,6 +862,114 @@ local function releaseHeldPlayer()
     end
 end
 
+-- The search itself is run by one officer: its tick counts the time up and moves the bar on
+-- the screen, and only it takes the bar away and lets the player go. When that officer is
+-- gone, hidden or no longer counting, the bar stays where it was and the player stays held.
+-- So while the player is held, and for a while after: when no officer that can be seen has
+-- counted a search on for SEARCH_STUCK seconds, a bar that is on the screen is taken away
+-- and the player is let go; held without a bar (an officer is on its way), after SEARCH_WAIT.
+-- (The bars are found by a walk over all the game's objects, which takes long: it is made
+-- only when a search has stood still that long, never while all is well.)
+local SEARCHERS = {
+    "/Game/Skeletal/NPC/Policeman/PM_PatrolLead.PM_PatrolLead_C",
+    "/Game/Skeletal/NPC/Policeman/PM_CheckpointGuard.PM_CheckpointGuard_C",
+}
+local SEARCH_STUCK, SEARCH_WAIT, SEARCH_AFTER = 6, 40, 20
+local searchSeen = {}            -- officer address -> the count it had at the last look
+local searchIdle = nil           -- since when nothing has moved
+local searchHeldAt = -100        -- when the player was last held
+local searchLooked = false       -- the bars have been looked for since nothing moved
+
+local function searchBars()
+    local bars = {}
+    for _, w in ipairs(FindAllOf("policeSearchWidget_C") or {}) do
+        local on = false
+        pcall(function() on = Core.alive(w) and w:IsInViewport() == true end)
+        if on then bars[#bars + 1] = w end
+    end
+    return bars
+end
+
+local function searchFree(player, bars, held)
+    for _, path in ipairs(SEARCHERS) do
+        for _, npc in ipairs(Core.actors(path) or {}) do
+            pcall(function()
+                if npc.controlingPlayer == true then
+                    npc.controlingPlayer = false
+                    npc.controlTimer = 0
+                end
+            end)
+        end
+    end
+    for _, w in ipairs(bars) do
+        pcall(function() w:RemoveFromParent() end)
+    end
+    pcall(function() player.isControled = false end)
+    searchIdle, searchSeen, searchHeldAt, searchLooked = nil, {}, -100, false
+    Pop.stats.searchFreed = (Pop.stats.searchFreed or 0) + 1
+    log("Pop: a search stood still (%d bar(s) on the screen, held %s); taken away, the player may move on", #bars, tostring(held))
+end
+
+local function searchWatch()
+    local player = World.player()
+    if not player then return end
+    local now = os.clock()
+    local held, out = false, false
+    pcall(function() held = player.isControled == true end)
+    pcall(function() out = player.beenCaught == true or player.isChased == true end)
+    if held then searchHeldAt = now end
+    if out or now - searchHeldAt > SEARCH_AFTER then
+        searchIdle, searchLooked = nil, false
+        return
+    end
+    local paused = false
+    pcall(function() paused = Core.statics():IsGamePaused(player) == true end)
+    if paused then
+        searchIdle = nil
+        return
+    end
+    local moving, seen = false, {}
+    for _, path in ipairs(SEARCHERS) do
+        for _, npc in ipairs(Core.actors(path) or {}) do
+            pcall(function()
+                if npc.controlingPlayer ~= true then return end
+                local key = npc:GetAddress()
+                local t = tonumber(npc.controlTimer) or 0
+                seen[key] = t
+                searchHeldAt = now          -- (a search is on, whatever the player's own flag says)
+                local hidden = false
+                pcall(function() hidden = npc.bHidden == true end)
+                if not hidden and searchSeen[key] ~= nil and t > searchSeen[key] then moving = true end
+            end)
+        end
+    end
+    searchSeen = seen
+    if moving then
+        searchIdle, searchLooked = nil, false
+        return
+    end
+    searchIdle = searchIdle or now
+    local idle = now - searchIdle
+    if idle >= SEARCH_STUCK and not searchLooked then
+        searchLooked = true
+        local bars = searchBars()
+        if #bars > 0 then
+            searchFree(player, bars, held)
+            return
+        end
+    end
+    if held and idle >= SEARCH_WAIT then searchFree(player, searchBars(), held) end
+end
+Pop.searchWatch = searchWatch
+
+-- (the player can be held for less than the second between two looks: something else let them go and left
+-- the bar. The flag alone is read more often.)
+Core.every(0.2, function()
+    local player = World.player()
+    if not player then return end
+    pcall(function() if player.isControled == true then searchHeldAt = os.clock() end end)
+end)
+
 -- The game keeps a count of the officers chasing the player (`chasingPolicemen`, the list
 -- in `chasingPolicemenRef`). While it is above nought, every officer who gets sight of the
 -- player gives chase at once: at any hour, fugitive or not. The game counts again only when
@@ -1062,6 +1191,11 @@ Core.every(1, function()
         releaseCalmOfficers()
         releaseHeldPlayer()
     end
+    -- (in a world of one's own too: a bar left over from a shared world is as stuck there)
+    do
+        local ok, e = pcall(searchWatch)
+        if not ok then log("Pop: search watch failed: %s", tostring(e)) end
+    end
     -- (also after the shared world: the copies removed when it ended may have been chasing)
     if Core.enabled("Population") then
         local ok, e = pcall(recountChasers)
@@ -1093,6 +1227,14 @@ end)
 
 function Pop.isApplying() return applying end
 function Pop.spawning() return not together end
+
+-- Whether the other games have this officer themselves: a copy here of somebody's, or one of
+-- ours that is copied to another game.
+function Pop.inOtherGames(npc)
+    if copyOf(npc) then return true end
+    local _, e = ownedOf(npc)
+    return e ~= nil and next(e.to) ~= nil
+end
 
 function Pop.isCopy(npc)
     local addr = npc:GetAddress()

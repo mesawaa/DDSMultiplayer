@@ -1072,6 +1072,7 @@ local PAID, REFUSED, BINNED = 1, 2, 3    -- lines after "let's see that ticket"
 
 local counters = {}           -- key -> { owner, npc, original, root, seeLine, inPlace, base }
 local window = nil            -- while the trade window is open for tickets
+Lotto.SHOPS = SHOPS
 
 local function same(a, b)
     local ok, v = pcall(function() return a:GetAddress() == b:GetAddress() end)
@@ -1167,7 +1168,8 @@ local function tendCounter(player, shop)
     if not c or c.owner ~= player:GetAddress() or not Core.alive(c.npc) then
         if c then drop(c) end
         c = nil
-        for _, a in ipairs(Core.actors(shop.class) or {}) do
+        -- (a shopkeeper another module makes is asked from it: `find`)
+        for _, a in ipairs((shop.find and shop.find()) or Core.actors(shop.class) or {}) do
             if Core.alive(a) then
                 c = { owner = player:GetAddress(), npc = a, inPlace = shop.inPlace }
                 break

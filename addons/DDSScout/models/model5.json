@@ -1,0 +1,14 @@
+{"version":1,"name":"model5","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-1145.83,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-937.5,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_02.SM_Concrete_Fence_02","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.43,"y":-729.17,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_03.SM_Concrete_Fence_03","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-520.83,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-312.5,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":-104.17,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":104.17,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_01.SM_Concrete_Fence_01","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":312.5,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_02.SM_Concrete_Fence_02","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.43,"y":520.83,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_03.SM_Concrete_Fence_03","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":729.17,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_02.SM_Concrete_Fence_02","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.43,"y":937.5,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_03.SM_Concrete_Fence_03","yaw":90,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.33,"y":1145.83,"x":0.01,"sy":1,"sx":0.9921,"mesh":"/Game/MiddleEast/Meshes/SM_Concrete_Fence_02.SM_Concrete_Fence_02","yaw":90,"roll":0}
+]}

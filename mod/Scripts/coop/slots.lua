@@ -92,19 +92,83 @@ local SIGN = { w = 59, h = 20 }      -- the board with the machine's name on its
 --   sit              the figure on the stool, above where it would sit on a chair
 --   roll             turns the pictures upright on the blocks they are drawn on
 --   pull             how far a stool is drawn back from the machine while somebody sits on it
-local tune = { back = 100, up = 2, pitch = -13, sit = 28, roll = 0, pull = 38 }
+--   wall             (the Kowloon room) from the wall behind the row to its hindmost piece
+local tune = { back = 100, up = 2, pitch = -13, sit = 28, roll = 0, pull = 38, wall = 45 }
 Slots.tune = tune
 -- (what the board on each machine says)
 local NAMES = { "Flower Power", "La Ballena", "Lucky Dragon" }
 
-local row = nil          -- { actors, owner, machines = { { screen, stool, tiles, marks, pos, spin } } }
+local row = nil          -- { actors, owner, sites, machines = { { screen, stool, tiles, marks, pos, spin, floor } } }
 
+-- Where a row stands: in the club's basement (where it was built, slotrow.lua's own
+-- places), and against the west wall of the pawn shop of North Bends, moved there as it
+-- is (not turned: the stools are on the +X side at both). A site's three machines are
+-- numbered on from the one before: 1 to 3 the club's, 4 to 6 the shop's.
+local SHOP = { x = 26500, y = 24450 }
+local SITES = {
+    { dx = 0, dy = 0, dz = 0, near = function() return Casino.nearClub() end },
+    { dx = 11463, dy = 32813, dz = 325, near = function()
+        local there = false
+        pcall(function() there = require("coop.bends").state().active == true end)
+        if not there then return false end
+        local l = World.player():K2_GetActorLocation()
+        return math.abs(l.X - SHOP.x) < 7000 and math.abs(l.Y - SHOP.y) < 7000
+    end },
+    -- (the Kowloon city addon's room for them: against its south wall; where the room is,
+    -- the addon's city.zone says, coop/kowloon.lua)
+    { dx = 0, dy = 0, dz = 0, guard = true, near = function(site)
+        local v = nil
+        pcall(function() v = require("coop.kowloon").venue("slots", 6000) end)
+        if not v then return false end
+        site.dx, site.dy, site.dz = (v.x - v.hx + Slots.tune.wall) - 14724, v.y + 8469, v.floor - FLOOR
+        site.room = v
+        return true
+    end },
+}
+local failed = {}        -- site -> it could not be built in this world
+
+-- The city's dens with slot machines (the rooms "slots_N" of city.zone): site 3 + N each, set up while
+-- the player is about on its floor and taken away again when they are far, so that only the rows near
+-- the player stand. Every game numbers them alike: a machine's number says the same row to all.
+local DEN = { near = 2600, far = 3600, up = 450 }
+Slots.DEN = DEN
+local densOf = nil       -- the player the dens were listed for
+local function denSites()
+    local player = World.player()
+    if not player or densOf == player:GetAddress() then return end
+    local list = nil
+    pcall(function() list = require("coop.kowloon").venues("slots_") end)
+    if not list then return end
+    densOf = player:GetAddress()
+    for si = #SITES, 4, -1 do SITES[si] = nil end
+    for _, e in ipairs(list) do
+        local key = e.v.key
+        SITES[3 + e.n] = { dx = 0, dy = 0, dz = 0, guard = true, den = true, near = function(site)
+            local v = nil
+            pcall(function() v = require("coop.kowloon").venue(key, site.built and DEN.far or DEN.near) end)
+            if not v then return false end
+            local l = World.player():K2_GetActorLocation()
+            if math.abs(l.Z - v.floor) > (site.built and 2 or 1) * DEN.up then return false end
+            site.dx, site.dy, site.dz = (v.x - v.hx + Slots.tune.wall) - 14724, v.y + 8469, v.floor - FLOOR
+            site.room = v
+            return true
+        end }
+    end
+    if #list > 0 then log("Slots: %d dens of the city have slot machines", #list) end
+end
+
+-- What is looked up while rows are being set up, by its path: every piece of a row asks for its model,
+-- and a row has over a hundred pieces. Only for the one pass that sets rows up (`ensureRow`): nothing
+-- found is kept beyond it.
+local memo = nil
 local function asset(path)
-    local o = StaticFindObject(path)
-    if valid(o) then return o end
-    pcall(function() o = LoadAsset(path) end)
-    if valid(o) then return o end
-    return nil
+    if not memo then return Core.asset(path) end
+    local o = memo[path]
+    if o == nil then
+        o = Core.asset(path) or false
+        memo[path] = o
+    end
+    return o or nil
 end
 
 local DIR = Core.MOD_DIR .. "/assets/slots/"
@@ -146,6 +210,8 @@ local function colourMaterial(player, r, g, b)
 end
 
 local function clearRow()
+    failed = {}
+    for _, site in pairs(SITES) do site.built = nil end
     if not row then return end
     for _, a in ipairs(row.actors) do pcall(function() if valid(a) then a:K2_DestroyActor() end end) end
     row = nil
@@ -164,10 +230,39 @@ local function showReel(m, reel)
     end
 end
 
-local function buildRow()
+-- (the Kowloon room) one of La Ballena's bodyguards from the club, standing in the corner by
+-- the door and looking into the room, for as long as the machines are there.
+local GUARD = "/Game/Skeletal/NPC/laBallena/Bodyguards/ballenaBodyguard01.ballenaBodyguard01_C"
+local function spawnGuard(player, v)
+    local class = asset(GUARD)
+    if not valid(class) then
+        pcall(function() LoadAsset((GUARD:gsub("%.[^.]*$", ""))) end)
+        class = StaticFindObject(GUARD)
+    end
+    if not valid(class) then error("no bodyguard class") end
+    -- the north side (the door's), at the end away from the door
+    local gx = v.x + v.hx - 55
+    local gy = (v.dy > v.y) and (v.y - v.hy + 55) or (v.y + v.hy - 55)
+    local yaw = math.deg(math.atan(v.y - gy, v.x - gx))
+    local ai = StaticFindObject("/Script/AIModule.Default__AIBlueprintHelperLibrary")
+    local npc = Core.call(ai, "SpawnAIFromClass", table.pack(player, class, nil, { X = gx, Y = gy, Z = v.floor + 100 }, { Pitch = 0, Yaw = yaw, Roll = 0 }, true), table.pack(nil))
+    if not valid(npc) then error("the bodyguard did not spawn") end
+    pcall(function() if valid(npc.RamaSave) then npc.RamaSave:K2_DestroyComponent(npc) end end)
+    pcall(function() npc.StandStill = true end)
+    pcall(function() npc:K2_SetActorRotation({ Pitch = 0, Yaw = yaw, Roll = 0 }, false) end)
+    return npc
+end
+
+local function buildRow(si)
+    local site = SITES[si]
     local player = World.player()
     local world = player:GetWorld()
-    row = { actors = {}, owner = player:GetAddress(), machines = { {}, {}, {} }, pictures = {}, dim = {}, keep = {} }
+    local first = row == nil
+    -- (siteOf: for every one of `actors` the site it is a piece of; 0 for what all the sites share)
+    if first then row = { actors = {}, siteOf = {}, owner = player:GetAddress(), machines = {}, pictures = {}, dim = {}, keep = {}, sites = {}, fixed = {} } end
+    local shared = false
+    local base = (si - 1) * 3
+    for n = 1, 3 do row.machines[base + n] = { floor = FLOOR + site.dz } end
     local class = StaticFindObject("/Script/Engine.StaticMeshActor")
     local function put(meshPath, x, y, z, rot, sx, sy, sz)
         local mesh = asset(meshPath)
@@ -177,36 +272,39 @@ local function buildRow()
         end
         local a = world:SpawnActor(class, { X = x, Y = y, Z = z }, { Pitch = 0, Yaw = 0, Roll = 0 })
         row.actors[#row.actors + 1] = a
+        row.siteOf[#row.actors] = shared and 0 or si
         a:SetMobility(2)
         a.StaticMeshComponent:SetStaticMesh(mesh)
         a:K2_SetActorLocationAndRotation({ X = x, Y = y, Z = z }, rot, false, {}, true)
         a:SetActorScale3D({ X = sx, Y = sy, Z = sz })
         return a
     end
-    for _, p in ipairs(ROW) do
+    for _, q in ipairs(ROW) do
+        local p = setmetatable({ x = q.x + site.dx, y = q.y + site.dy, z = q.z + site.dz }, { __index = q })
         if p.tag == "screen" then
-            row.machines[p.n].screen = { x = p.x, y = p.y, z = p.z }
+            row.machines[base + p.n].screen = { x = p.x, y = p.y, z = p.z }
         else
             local a = put(p.mesh, p.x, p.y, p.z, { Pitch = p.pitch or 0, Yaw = p.yaw or 0, Roll = p.roll or 0 }, p.sx or 1, p.sy or 1, p.sz or 1)
             if a and p.solid == false then a:SetActorEnableCollision(false) end
+            if a then row.fixed[#row.fixed + 1] = { a = a, si = si } end
             if p.tag == "stool" then
-                row.machines[p.n].stool = { x = p.x, y = p.y, z = p.z }
-                row.machines[p.n].stoolActor = a
+                row.machines[base + p.n].stool = { x = p.x, y = p.y, z = p.z }
+                row.machines[base + p.n].stoolActor = a
             end
         end
     end
     -- the screens: a dark glass, nine pictures on it, a mark in the machine's colour at each
     -- end of the row that counts (purple, blue, red)
     local CUBE = "/Engine/BasicShapes/Cube.Cube"
-    local glass, glassTarget = colourMaterial(player, 0.004, 0.004, 0.006)
     local MARKS = { { 0.3, 0.03, 0.7 }, { 0.01, 0.13, 0.8 }, { 0.9, 0.03, 0.03 } }
-    row.keep = { glassTarget }
     -- Every material is worn by a small unseen block under the floor for as long as the row
     -- stands: one that no reel shows at the moment would otherwise be thrown away at the
     -- engine's next clean-up (see `texture`).
     local function kept(mat)
         if not mat then return nil end
-        local a = put(CUBE, ROW[1].x, ROW[1].y, FLOOR - 400, { Pitch = 0, Yaw = 0, Roll = 0 }, 0.01, 0.01, 0.01)
+        shared = true
+        local a = put(CUBE, ROW[1].x + site.dx, ROW[1].y + site.dy, FLOOR + site.dz - 400, { Pitch = 0, Yaw = 0, Roll = 0 }, 0.01, 0.01, 0.01)
+        shared = false
         if a then
             a:SetActorEnableCollision(false)
             a:SetActorHiddenInGame(true)
@@ -214,16 +312,28 @@ local function buildRow()
         end
         return mat
     end
-    for t, names in ipairs(THEMES) do
-        row.pictures[t], row.dim[t] = {}, {}
-        for i, name in ipairs(names) do
-            row.pictures[t][i] = kept(pictureMaterial(player, texture(name)))
-            row.dim[t][i] = kept(pictureMaterial(player, texture(name .. "_dim"))) or row.pictures[t][i]
+    -- (the pictures, the glass, the marks and the names are made once and shown by every site's machines)
+    if first then
+        for t, names in ipairs(THEMES) do
+            row.pictures[t], row.dim[t] = {}, {}
+            for i, name in ipairs(names) do
+                row.pictures[t][i] = kept(pictureMaterial(player, texture(name)))
+                row.dim[t][i] = kept(pictureMaterial(player, texture(name .. "_dim"))) or row.pictures[t][i]
+            end
+        end
+        row.glass = kept((colourMaterial(player, 0.004, 0.004, 0.006)))
+        row.markOf, row.signOf = {}, {}
+        for n = 1, 3 do
+            local c = MARKS[n]
+            row.markOf[n] = kept((colourMaterial(player, c[1], c[2], c[3])))
+            row.signOf[n] = kept(pictureMaterial(player, texture("sign_" .. n)))
         end
     end
+    local glass = row.glass
     local step = TILE + GAP
     local upright = { Pitch = 0, Yaw = 0, Roll = tune.roll }
-    for n, m in ipairs(row.machines) do
+    for n = 1, 3 do
+        local m = row.machines[base + n]
         local s = m.screen
         m.theme = n
         if s then
@@ -246,15 +356,14 @@ local function buildRow()
                 end
             end
             local edge = step * 1.5 + 0.9
-            local c = MARKS[n] or MARKS[3]
-            local mark = colourMaterial(player, c[1], c[2], c[3])
+            local mark = row.markOf[n] or row.markOf[3]
             m.marks = { flat(s.x + 0.6, s.y + edge, s.z, 1.4, 3.2, mark), flat(s.x + 0.6, s.y - edge, s.z, 1.4, 3.2, mark) }
             -- the machine's name on a small lit board standing on its top (the top is
             -- 78 across at 9.5, its front edge 16 behind the screen)
-            local sign = put(CUBE, s.x - 22, s.y, 9.5 + SIGN.h / 2, upright, 0.012, SIGN.w / 100, SIGN.h / 100)
+            local sign = put(CUBE, s.x - 22, s.y, s.z + 38.5 + SIGN.h / 2, upright, 0.012, SIGN.w / 100, SIGN.h / 100)
             if sign then
                 sign:SetActorEnableCollision(false)
-                local words = pictureMaterial(player, texture("sign_" .. n))
+                local words = row.signOf[n]
                 if words then sign.StaticMeshComponent:SetMaterial(0, words) end
                 pcall(function() sign.StaticMeshComponent:SetCastShadow(false) end)
             end
@@ -262,7 +371,38 @@ local function buildRow()
             for reel = 1, 3 do showReel(m, reel) end
         end
     end
-    log("Slots: the slot machines are set up (%d pieces)", #row.actors)
+    if site.guard and site.room then
+        local ok, g = pcall(spawnGuard, player, site.room)
+        if ok then
+            row.actors[#row.actors + 1] = g
+            row.siteOf[#row.actors] = si
+        else
+            log("Slots: no bodyguard at site %d: %s", si, tostring(g))
+        end
+    end
+    row.sites[si] = true
+    site.built = true
+    log("Slots: the slot machines of site %d are set up (%d pieces in all)", si, #row.actors)
+end
+
+-- Takes one site's row away again (a den the player has left); the others stand.
+local function removeSite(si)
+    if not row or not row.sites[si] then return end
+    local actors, siteOf, fixed = {}, {}, {}
+    for i, a in ipairs(row.actors) do
+        if row.siteOf[i] == si then
+            pcall(function() if valid(a) then a:K2_DestroyActor() end end)
+        else
+            actors[#actors + 1] = a
+            siteOf[#actors] = row.siteOf[i]
+        end
+    end
+    for _, e in ipairs(row.fixed) do if e.si ~= si then fixed[#fixed + 1] = e end end
+    row.actors, row.siteOf, row.fixed = actors, siteOf, fixed
+    for n = 1, 3 do row.machines[(si - 1) * 3 + n] = nil end
+    row.sites[si] = nil
+    SITES[si].built = nil
+    log("Slots: the slot machines of site %d are taken away (%d pieces in all)", si, #row.actors)
 end
 
 local function ensureRow()
@@ -270,14 +410,59 @@ local function ensureRow()
     if not player then return end
     if row and (row.owner ~= player:GetAddress() or not valid(row.actors[1])) then
         row = nil      -- another world: its actors went with it
+        for _, site in pairs(SITES) do site.built = nil end
     end
-    if not row and Casino.nearClub() then
-        local ok, e = xpcall(buildRow, debug.traceback)
-        if not ok then
-            log("Slots: could not set up the slot machines: %s", tostring(e))
+    pcall(denSites)
+    -- (the site the player sits at stays whatever its `near` says)
+    local mine = nil
+    pcall(function()
+        local _, s = Slots.state()
+        mine = s and math.ceil(s.index / 3)
+    end)
+    -- (a piece that something has hidden or taken away since the row was set up: every 20 s
+    -- the pieces are counted; hidden ones are shown again, with pieces gone the rows are set up anew)
+    if row and os.clock() - (row.lookedAt or 0) > 20 then
+        row.lookedAt = os.clock()
+        local hid, gone = 0, 0
+        for _, a in ipairs(row.actors) do
+            if not valid(a) then gone = gone + 1 end
+        end
+        -- (the cabinets and what stands on them; the screens' own parts are hidden and shown by the game)
+        for _, e in ipairs(row.fixed or {}) do
+            local a = e.a
+            pcall(function()
+                if valid(a) and a.bHidden == true then
+                    a:SetActorHiddenInGame(false)
+                    hid = hid + 1
+                end
+            end)
+        end
+        if hid > 0 then log("Slots: %d piece(s) of the machines were hidden by something; shown again", hid) end
+        if gone > 0 then
+            log("Slots: %d piece(s) of the machines are gone; the rows are set up again", gone)
             clearRow()
         end
     end
+    -- (one row a pass: a row is over a hundred pieces, and two dens often come near at once)
+    memo = {}
+    local set = false
+    for si, site in pairs(SITES) do
+        local near = false
+        pcall(function() near = site.near(site) == true end)
+        if not near and site.den and row and row.sites[si] and si ~= mine then
+            pcall(removeSite, si)
+        end
+        if near and not set and not failed[si] and not (row and row.sites[si]) then
+            set = true
+            local ok, e = xpcall(function() buildRow(si) end, debug.traceback)
+            if not ok then
+                log("Slots: could not set up the slot machines of site %d: %s", si, tostring(e))
+                clearRow()
+                failed[si] = true
+            end
+        end
+    end
+    memo = nil
 end
 
 ---------------------------------------------------------------- the reels turning
@@ -334,7 +519,7 @@ end
 Core.onTick(function()
     if not live() or not row then return end
     local now = os.clock()
-    for _, m in ipairs(row.machines) do
+    for _, m in pairs(row.machines) do
         local spin = m.spin
         if spin then
             local ok, e = pcall(function()
@@ -401,7 +586,7 @@ Net.on("sls", function(sender, data)
         end
     end
     local index = tonumber(data.m) or 0
-    seatOf[who] = (index >= 1 and index <= 3) and index or nil
+    seatOf[who] = (index >= 1 and index <= 3000 and index % 1 == 0) and index or nil
 end)
 
 -- A spin on somebody's machine.
@@ -429,7 +614,7 @@ end)
 -- face would be at the screen); a free one is pushed in again.
 Core.onTick(function()
     if not live() or not row then return end
-    for index, m in ipairs(row.machines) do
+    for index, m in pairs(row.machines) do
         local out = seat ~= nil and seat.index == index
         if not out then
             for _, other in pairs(seatOf) do if other == index then out = true end end
@@ -486,7 +671,7 @@ local function layBack()
     scr.fill(shade, 0)
     local SIZE, STEP, LINE = 44, 52, 60
     local icons = {}
-    for i, name in ipairs(THEMES[seat.index] or THEMES[2]) do icons[i] = texture(name .. "_icon") end
+    for i, name in ipairs(THEMES[(seat.index - 1) % 3 + 1] or THEMES[2]) do icons[i] = texture(name .. "_icon") end
     for i, r in ipairs(TABLE_ROWS) do
         local y = (i - (#TABLE_ROWS + 1) / 2) * LINE
         for k, symbol in ipairs(r) do
@@ -655,10 +840,9 @@ local function nearRow()
     local player = World.player()
     if not player or not Casino.active() or not row then return false end
     local l = player:K2_GetActorLocation()
-    if math.abs(l.Z - (FLOOR + 96)) > 120 then return false end
-    for _, m in ipairs(row.machines) do
+    for _, m in pairs(row.machines) do
         local st = m.stool
-        if st and m.screen then
+        if st and m.screen and math.abs(l.Z - (m.floor + 96)) <= 120 then
             local d = (l.X - st.x) ^ 2 + (l.Y - st.y) ^ 2
             if d < 110 * 110 or (d < 230 * 230 and turnedFrom(player, l, m.screen.x, m.screen.y) < 80) then return true end
         end
@@ -687,9 +871,10 @@ local function freeStool()
     pcall(function() view = player:GetController():GetControlRotation().Yaw end)
     local near, nearD = nil, nil
     local seen, seenScore = nil, nil
-    for index, m in ipairs(row.machines) do
+    for index, m in pairs(row.machines) do
         local st = m.stool
-        local taken = st == nil or m.screen == nil
+        -- (only the row the player stands at)
+        local taken = st == nil or m.screen == nil or (l.X - st.x) ^ 2 + (l.Y - st.y) ^ 2 > 600 * 600
         for _, other in pairs(seatOf) do if other == index then taken = true end end
         if not taken then
             for _, set in pairs(Avatar.puppets) do
@@ -731,7 +916,8 @@ function Slots.enter()
         index = index, owner = player:GetAddress(),
         -- where the player is held (the view), and where the others see the figure
         at = { x = m.screen.x + tune.back, y = m.screen.y, z = m.screen.z + tune.up - eye },
-        sit = { x = m.stool.x + tune.pull, y = m.stool.y, z = FLOOR + 90 + tune.sit },
+        sit = { x = m.stool.x + tune.pull, y = m.stool.y, z = m.floor + 90 + tune.sit },
+        floor = m.floor,
     }
     pcall(function() seat.hud = player.HUD.Visibility end)
     scr = Screen.open()
@@ -784,7 +970,7 @@ function Slots.leave()
     if player and seat and seat.owner == player:GetAddress() then
         pcall(function()
             -- standing behind the stool
-            player:K2_SetActorLocation({ X = seat.sit.x + 70, Y = seat.sit.y, Z = FLOOR + 100 }, false, {}, true)
+            player:K2_SetActorLocation({ X = seat.sit.x + 70, Y = seat.sit.y, Z = (seat.floor or FLOOR) + 100 }, false, {}, true)
             Casino.ghost(player, false)
             player.CharacterMovement:SetMovementMode(3, 0)
             player:GetController():ResetIgnoreLookInput()
@@ -843,7 +1029,7 @@ Look.takeover = {
         if not (live() and nearRow()) then return TABLE.prompt() end
         local index = nil
         pcall(function() index = freeStool() end)
-        return tostring(Core.config.WardrobeKey or "?"), index and ("Play " .. NAMES[index]) or "Play slots"
+        return tostring(Core.config.WardrobeKey or "?"), index and ("Play " .. NAMES[(index - 1) % 3 + 1]) or "Play slots"
     end,
     toggle = function()
         if live() and Slots.seated then

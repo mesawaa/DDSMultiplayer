@@ -1,0 +1,5 @@
+{"version":1,"name":"model2","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0.09,"y":0,"x":-10.76,"sy":1,"sx":1,"mesh":"/Game/AbandonedLaboratory/Meshes/SM_Locker_02_SM_Locker_02_LOD0.SM_Locker_02_SM_Locker_02_LOD0","yaw":180,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":12.77,"y":-54,"x":18.24,"sy":1,"sx":1,"mesh":"/Game/AbandonedLaboratory/Meshes/SM_Locker_03_01_SM_Locker_03_01_LOD0.SM_Locker_03_01_SM_Locker_03_01_LOD0","yaw":150,"roll":0},
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":12.77,"y":54,"x":18.24,"sy":1,"sx":1,"mesh":"/Game/AbandonedLaboratory/Meshes/SM_Locker_03_02_SM_Locker_03_02_LOD0.SM_Locker_03_02_SM_Locker_03_02_LOD0","yaw":180,"roll":0}
+]}

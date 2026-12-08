@@ -8,7 +8,7 @@ local json = require("json")
 
 local Net = {}
 
-local PROTOCOL = 28         -- 28: v0.19.6 drug labs are one for everybody (a game without that would run its own)
+local PROTOCOL = 37         -- 37: v0.20.1-test7: the Kowloon market stalls (kst messages), more clients and dealers per Kowloon area; 36: v0.20.1-test6: fixes only (the Kowloon loader asks for assets by name, clients of the added areas past the limit by level); 35: v0.20.1-test5: the Kowloon dens with slot machines, more dens of cards and dice; 34: v0.20.1-test4: locks one player opens are open for all, the Bends' layout of that build (sewer gate); 33: v0.20.1-test3: the Kowloon city with more rooms to rent, its dead drops, the stores' trades, one list of music for the Bends; 32: v0.20.1-test2: the Kowloon addon's people are no passers-by of the street sync; 31: v0.20.1-test1: the Kowloon addon's stores, slot room and dance floor; 30: v0.20.0 as released: the Bends' layout of that release (its hideouts, the pawn shop's machines), a drop area asked for at the market
 local VERSION = "?"
 pcall(function() VERSION = require("core").VERSION end)
 

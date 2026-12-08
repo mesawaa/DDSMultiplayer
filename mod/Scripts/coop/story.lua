@@ -906,12 +906,23 @@ local function install(q, info)
     Repl.import(q, vars)
     applying = false
     -- Level, skills, exposure, reputation and gang dealings: this player's own, or those
-    -- of a new game on a first visit.
+    -- of a new game on a first visit. A player who has been in this world while it had one
+    -- storyline for everybody has no story of their own here, but a level and skills (kept
+    -- by themselves, see "without separate storylines"): those stay theirs.
+    local fromSheet = false
     for _, m in ipairs(COMPANIONS) do
         local obj = Repl.singleton(m.class)
         if obj then
             local stored = type(source.extra) == "table" and source.extra[m.class] or nil
             local values = type(stored) == "table" and stored or companionValues(m, obj, true)
+            local sheet = type(stored) ~= "table" and m.class == "statisticsManager_C" and Guests.sheet() or nil
+            if type(sheet) == "table" then
+                values = values or {}
+                for name, text in pairs(sheet) do
+                    if type(name) == "string" and type(text) == "string" then values[name] = text end
+                end
+                fromSheet = true
+            end
             if values then
                 local allowed, filtered = {}, {}
                 for _, name in ipairs(companionNames(m, obj)) do allowed[name] = true end
@@ -931,7 +942,8 @@ local function install(q, info)
         local s = Repl.singleton("statisticsManager_C")
         local function n(v) return string.format("%.0f", tonumber(v) or -1) end
         log("Story: your level %s and skills are in place (%s): lock picking %s, pockets %s, stamina %s, runner %s, stealth %s, illusionist %s, salesman %s, quick learner %s; %s point(s) to spend",
-            tostring(s.playerLevel), p and (type(p.extra) == "table" and type(p.extra.statisticsManager_C) == "table" and "as the host had them stored" or "the stored character had none: a new game's") or "a new character",
+            tostring(s.playerLevel), (fromSheet and "as the host had them stored, from this world's time with one storyline")
+                or (p and (type(p.extra) == "table" and type(p.extra.statisticsManager_C) == "table" and "as the host had them stored" or "the stored character had none: a new game's") or "a new character"),
             n(s.skillLevelLockpick), n(s.skillLevelPockets), n(s.skillLevelStamina), n(s.skillLevelRunner), n(s.skillLevelStealth), n(s.skillLevelIllusionist),
             n(s.skillLevelSalesman), n(s.skillLevelQuickLearner), tostring(s.playerSkillPoints))
     end)
@@ -1210,6 +1222,13 @@ local function tendPlain()
         -- the host's answer about this player's character must be in
         if not Guests.received then return end
         local stored = Guests.sheet()
+        if type(stored) ~= "table" then
+            -- A player who had a story of their own in this world (it had separate
+            -- storylines then): their level and skills are kept with that story.
+            local story = Guests.story()
+            local kept = type(story) == "table" and type(story.extra) == "table" and story.extra.statisticsManager_C or nil
+            if type(kept) == "table" then stored = kept end
+        end
         local n = 0
         if type(stored) == "table" then
             local allowed, filtered = {}, {}
@@ -1253,6 +1272,9 @@ Story.firstMeetingSeat, Story.firstMeetingEddie = firstMeetingSeat, firstMeeting
 -- other games only.
 function Story.shareDrop(key)
     if not drop.private or (key ~= nil and key ~= drop.key) then return false end
+    -- with a story of their own, a player whose first package is still to be fetched keeps the drop: shared
+    -- now, the next look would make it private again and empty it, the package with it
+    if enabled() and not drop.again and (ownHas(FIRST_PACK) or ownHas(FIRST_DAY)) then return false end
     drop.private, drop.again = false, nil
     Sync.setPrivate(drop.key, false)
     log("Story: the first package's dead drop is shared again (an order of Eddie's is in it)")

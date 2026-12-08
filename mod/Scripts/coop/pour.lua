@@ -67,14 +67,26 @@ end
 
 -- The amount window on screen, if any. Looked for only when another game changes a piece
 -- of equipment while this game's player is at a work station. The window last opened is
--- known from its Setup (whose hook may not be in place yet for the session's first one);
--- otherwise all windows of the kind are gone through (some 40 ms).
+-- known from its Setup: once that hook is in place every window is, and nothing is
+-- searched for. Going through all windows of the kind takes some 40 ms, and another
+-- player working at the same station changes equipment again and again, so that is done
+-- only for a window the hook can have missed: once after the hook was put in place (the
+-- session's first window opens before that), and until then at most twice a second.
 local lastWindow = nil
-Core.Hooks.add(ADD_WIDGET .. ":Setup", function(ctx) lastWindow = ctx:get() end)
+local hooked = false         -- the Setup hook is in place
+local searchOnce = false     -- one look at all windows is still due (the hook has just been put in place)
+local searchedAt = -1000     -- when all windows were last gone through
+Core.Hooks.add(ADD_WIDGET .. ":Setup", function(ctx) lastWindow = ctx:get() end, function()
+    hooked, searchOnce = true, true
+end)
 
 local function openWindow()
     if lastWindow and stillOpen(lastWindow) then return lastWindow end
     if not Core.class(ADD_WIDGET) then return nil end      -- never opened in this session
+    local clock = os.clock()
+    if hooked and not searchOnce then return nil end
+    if not hooked and clock - searchedAt < 0.5 then return nil end
+    searchedAt, searchOnce = clock, false
     for _, w in ipairs(FindAllOf("workStationSubstanceAddWidget_C") or {}) do
         if stillOpen(w) then
             lastWindow = w

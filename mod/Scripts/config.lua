@@ -3,6 +3,12 @@
 -- that an update of the mod (which replaces this file) does not lose it. A value in
 -- settings.lua counts over the one here: delete that file to go back to this one.
 return {
+    -- The Bends: the new sector east of sector B, with its story and the DEMOS market. false:
+    -- the game without them. After a restart; in co-op the host's choice counts for everybody.
+    Bends = true,
+    -- The walled city of Kowloon (needs the KowloonCity addon). false: the game without it.
+    Kowloon = true,
+
     -- Create a Steam lobby (if needed) and open the Steam invite dialog.
     HostInviteKey = "F6",
     -- Leave the current lobby.
@@ -92,6 +98,9 @@ return {
     TagRespect1x1 = 1,
     TagRespect2x1 = 1.5,
     TagRespect3x2 = 3,
+    -- the seconds the key is held for a tag of one square (the game's own: 7; a tag of more
+    -- squares takes that many times as long, at most three times):
+    TagSeconds = 7,
     -- and the minutes a tag lasts with one coat (the game's own: 15).
     TagLifetimeMinutes = 15,
     -- false: an emote does not switch to that view by itself.
@@ -104,6 +113,13 @@ return {
     ClubSongPrice = 20,
     -- The trash man in East Oldtown buys water bottles, spray cans and valuables. false: off.
     JunkBuyer = true,
+    -- DEMOS, a dark-net market in Shady Comm (vendors, PTC only, dead-drop delivery). false: off.
+    Demos = true,
+    -- The level from which a player finds DEMOS in Shady Comm.
+    DemosLevel = 20,
+    -- The Bends' story (where the Bends are in the world): DEMOS is reached through it instead of
+    -- by level, and North Bends opens with it. false: off.
+    BendsStory = true,
     -- Poker with La Ballena at his table in the club (Texas hold'em, no limit). false: off.
     Poker = true,
     -- The small and the big blind, and the sums of chips a player can buy.
@@ -137,6 +153,10 @@ return {
 
     -- Show in-game hints for lobby events (joins, leaves, errors).
     InGameNotifications = true,
+    -- Whose Shady Comm messages ring the phone and count on its badge (TWEAKS in MOD OPTIONS):
+    -- 3 = everybody's, 2 = not the clients', 1 = only the story's (Eddie, the gangs, the
+    -- market: neither clients nor dealers and labs). A silenced message is in Shady Comm all the same.
+    PhoneNotifications = 3,
     -- Also show a hint each time a partner's XP is received (can be noisy).
     NotifyRemoteXp = false,
 

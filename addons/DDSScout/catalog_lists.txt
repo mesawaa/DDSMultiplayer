@@ -1,0 +1,435 @@
+DDS Scout catalog: your marks, your own groups and the meshes you hid.
+Written again by the catalog at every change (catalog_user.json holds the same).
+Each line: name, the game's group, the mesh path (tab between them).
+
+MARKED (0)
+
+GROUP "bum" (13)
+TrashArtPiece	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashArtPiece.SM_TrashArtPiece
+TrashBed	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashBed.SM_TrashBed
+TrashCeilingLamp	FURNITURE	/Game/StaticMeshes/Furniture/sm_TrashCeilingLamp.sm_TrashCeilingLamp
+TrashChair	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashChair.SM_TrashChair
+TrashCoffeeTable	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashCoffeeTable.SM_TrashCoffeeTable
+TrashCupboard2	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashCupboard2.SM_TrashCupboard2
+TrashWorkstation	FURNITURE	/Game/StaticMeshes/Furniture/TrashWorkstation.TrashWorkstation
+TrashSofa	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashSofa.SM_TrashSofa
+TrashPlantBox	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashPlantBox.SM_TrashPlantBox
+TrashFloorLamp	FURNITURE	/Game/StaticMeshes/Furniture/SM_TrashFloorLamp.SM_TrashFloorLamp
+doubleBenchD1	OLD BENCH PACK	/Game/oldBenchPack/Meshes/SM_doubleBenchD1.SM_doubleBenchD1
+FoldingChair	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_FoldingChair.SM_FoldingChair
+Radiator	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Radiator.SM_Radiator
+
+GROUP "KOWLOON" (411)
+Pallet 2	ABANDONED BUILDING	/Game/AbandonedBuilding/Meshes/SM_Pallet_2.SM_Pallet_2
+PosterPowerTallJr	BILLBOARDS	/Game/Billboards/Meshes/SM_PosterPowerTallJr.SM_PosterPowerTallJr
+rope	BOATS	/Game/Boats/Meshes/SM_rope.SM_rope
+barrel	BOATS	/Game/Boats/Meshes/SM_barrel.SM_barrel
+body part 04	BODY PARTS	/Game/AssetPacks/BodyParts/Meshes/SM_body_part_04.SM_body_part_04
+body part 07	BODY PARTS	/Game/AssetPacks/BodyParts/Meshes/SM_body_part_07.SM_body_part_07
+BookOpen01	BOOKS SET	/Game/BooksSet/Meshes/SM_BookOpen01.SM_BookOpen01
+BookHeap03	BOOKS SET	/Game/BooksSet/Meshes/SM_BookHeap03.SM_BookHeap03
+BookOpen04	BOOKS SET	/Game/BooksSet/Meshes/SM_BookOpen04.SM_BookOpen04
+BookSet11	BOOKS SET	/Game/BooksSet/Meshes/SM_BookSet11.SM_BookSet11
+BookSet12	BOOKS SET	/Game/BooksSet/Meshes/SM_BookSet12.SM_BookSet12
+BookSet10	BOOKS SET	/Game/BooksSet/Meshes/SM_BookSet10.SM_BookSet10
+Book49	BOOKS SET	/Game/BooksSet/Meshes/SM_Book49.SM_Book49
+Book23	BOOKS SET	/Game/BooksSet/Meshes/SM_Book23.SM_Book23
+BookStack02	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack02.SM_BookStack02
+BookSet27	BOOKS SET	/Game/BooksSet/Meshes/SM_BookSet27.SM_BookSet27
+BookStack04	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack04.SM_BookStack04
+BookStack05	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack05.SM_BookStack05
+BookStack06	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack06.SM_BookStack06
+BookSet13	BOOKS SET	/Game/BooksSet/Meshes/SM_BookSet13.SM_BookSet13
+BookStack08	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack08.SM_BookStack08
+BookStack10	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack10.SM_BookStack10
+BookStack03	BOOKS SET	/Game/BooksSet/Meshes/SM_BookStack03.SM_BookStack03
+BookOpen02	BOOKS SET	/Game/BooksSet/Meshes/SM_BookOpen02.SM_BookOpen02
+en CartonBox 01 01	ABANDONED FACTORY	/Game/AssetPacks/AbandonedFactory/Environment/Props/CartonBox_01/Meshes/sm_en_CartonBox_01_01.sm_en_CartonBox_01_01
+en WoodPallet 01 02	ABANDONED FACTORY	/Game/AssetPacks/AbandonedFactory/Environment/Props/sm_en_WoodPallet_01/Meshes/sm_en_WoodPallet_01_02.sm_en_WoodPallet_01_02
+en WoodPallet 01 10	ABANDONED FACTORY	/Game/AssetPacks/AbandonedFactory/Environment/Props/sm_en_WoodPallet_01/Meshes/sm_en_WoodPallet_01_10.sm_en_WoodPallet_01_10
+roofAntenna01	ANTENAS	/Game/StaticMeshes/Antenas/roofAntenna01.roofAntenna01
+roofAntenna02	ANTENAS	/Game/StaticMeshes/Antenas/roofAntenna02.roofAntenna02
+roofAntenna03	ANTENAS	/Game/StaticMeshes/Antenas/roofAntenna03.roofAntenna03
+roofAntenna04	ANTENAS	/Game/StaticMeshes/Antenas/roofAntenna04.roofAntenna04
+roofAntenna05	ANTENAS	/Game/StaticMeshes/Antenas/roofAntenna05.roofAntenna05
+Couch 1seat	ARCH VIS	/Game/ArchVis/Mesh/SM_Couch_1seat.SM_Couch_1seat
+CoffeeTable	ARCH VIS	/Game/ArchVis/Mesh/SM_CoffeeTable.SM_CoffeeTable
+Bowl	ARCH VIS	/Game/ArchVis/Mesh/SM_Bowl.SM_Bowl
+BulletinPower	BILLBOARDS	/Game/Billboards/Meshes/SM_BulletinPower.SM_BulletinPower
+B Beer 01	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Beer_01.SM_B_Beer_01
+B Beer 02	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Beer_02.SM_B_Beer_02
+B Champagne 01	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Champagne_01.SM_B_Champagne_01
+B Champagne 02	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Champagne_02.SM_B_Champagne_02
+B Flat 01	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Flat_01.SM_B_Flat_01
+B Flat 02	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Flat_02.SM_B_Flat_02
+B Round 01	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_01.SM_B_Round_01
+B Round 02	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_02.SM_B_Round_02
+B Round 03	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_03.SM_B_Round_03
+B Round 04	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_04.SM_B_Round_04
+B Round 05	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_05.SM_B_Round_05
+B Round 07	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_07.SM_B_Round_07
+B Round 08	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Round_08.SM_B_Round_08
+B Square 01	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_01.SM_B_Square_01
+B Square 02	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_02.SM_B_Square_02
+B Square 03	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_03.SM_B_Square_03
+B Square 04	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_04.SM_B_Square_04
+B Square 05	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_05.SM_B_Square_05
+B Square 06	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Square_06.SM_B_Square_06
+B Wine Red	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Wine_Red.SM_B_Wine_Red
+B Wine White	BOTTLES AND GLASSES	/Game/BottlesandGlasses/Meshes/Bottles/SM_B_Wine_White.SM_B_Wine_White
+LightCeilingRetro01	CLASSIC INTERIOR PROPS	/Game/AssetPacks/ClassicInteriorProps/Meshes/SM_LightCeilingRetro01.SM_LightCeilingRetro01
+ConcreteBag 05a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_ConcreteBag_05a.SM_ConcreteBag_05a
+ConcreteBag 04a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_ConcreteBag_04a.SM_ConcreteBag_04a
+construction fence 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_construction_fence_01a.SM_construction_fence_01a
+PlasticBarrel 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_PlasticBarrel_01a.SM_PlasticBarrel_01a
+BlueBarrels 02	COMBINED MESHES	/Game/CombinedMeshes/BlueBarrels_02.BlueBarrels_02
+CinderStack 02a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_CinderStack_02a.SM_CinderStack_02a
+BrickPaletteStack Brick 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_BrickPaletteStack_Brick_01a.SM_BrickPaletteStack_Brick_01a
+Boxes 02a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_Boxes_02a.SM_Boxes_02a
+ConcreteBag 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_ConcreteBag_01a.SM_ConcreteBag_01a
+ConcreteBag 02a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_ConcreteBag_02a.SM_ConcreteBag_02a
+CinderStack Pallete 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_CinderStack_Pallete_01a.SM_CinderStack_Pallete_01a
+BrickPaletteStack 01d	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_BrickPaletteStack_01d.SM_BrickPaletteStack_01d
+BrickPaletteStack 01c	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_BrickPaletteStack_01c.SM_BrickPaletteStack_01c
+BrickPaletteStack 01g	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_BrickPaletteStack_01g.SM_BrickPaletteStack_01g
+ConcreteBag 03a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_ConcreteBag_03a.SM_ConcreteBag_03a
+CinderStack 01b	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_CinderStack_01b.SM_CinderStack_01b
+CinderStack Single 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_CinderStack_Single_01a.SM_CinderStack_Single_01a
+Drywall 01b	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_Drywall_01b.SM_Drywall_01b
+Rebar 01b	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_Rebar_01b.SM_Rebar_01b
+Spool 01a	CONSTRUCTION VOL1	/Game/Construction_VOL1/Meshes/SM_Spool_01a.SM_Spool_01a
+ConcreteMixer 01a	CONSTRUCTION VOL2	/Game/AssetPacks/Construction_VOL2/Meshes/SM_ConcreteMixer_01a.SM_ConcreteMixer_01a
+ElectricDrill 01a	CONSTRUCTION VOL2	/Game/AssetPacks/Construction_VOL2/Meshes/SM_ElectricDrill_01a.SM_ElectricDrill_01a
+RebarCutterCordless 01a	CONSTRUCTION VOL2	/Game/AssetPacks/Construction_VOL2/Meshes/SM_RebarCutterCordless_01a.SM_RebarCutterCordless_01a
+Shovel 01	CONSTRUCTION VOL2	/Game/AssetPacks/Construction_VOL2/Meshes/SM_Shovel_01.SM_Shovel_01
+Lunchbox 01	CONSTRUCTION VOL2	/Game/AssetPacks/Construction_VOL2/Meshes/SM_Lunchbox_01.SM_Lunchbox_01
+BeerBox01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_BeerBox01.SM_BeerBox01
+BeerBox02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_BeerBox02.SM_BeerBox02
+BeerBox03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_BeerBox03.SM_BeerBox03
+BeerBox04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_BeerBox04.SM_BeerBox04
+BeerBox05	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_BeerBox05.SM_BeerBox05
+Products beerbottle01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_beerbottle01.SM_Products_beerbottle01
+Products beerbottle02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_beerbottle02.SM_Products_beerbottle02
+Products beerbottle05	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_beerbottle05.SM_Products_beerbottle05
+Products bottlebox01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_bottlebox01.SM_Products_bottlebox01
+Products bottlebox03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_bottlebox03.SM_Products_bottlebox03
+Products bottlebox04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_bottlebox04.SM_Products_bottlebox04
+Products Box01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box01.SM_Products_Box01
+Products Box02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box02.SM_Products_Box02
+Products Box04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box04.SM_Products_Box04
+Products Box05	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box05.SM_Products_Box05
+Products Box06	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box06.SM_Products_Box06
+Products Box07	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box07.SM_Products_Box07
+Products Box08	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box08.SM_Products_Box08
+Products Box09	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Box09.SM_Products_Box09
+Products Can 01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_01.SM_Products_Can_01
+Products Can 03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_03.SM_Products_Can_03
+Products Can 04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_04.SM_Products_Can_04
+Products Can 05	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_05.SM_Products_Can_05
+Products Can 06	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_06.SM_Products_Can_06
+Products Can 07	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_07.SM_Products_Can_07
+Products Can 08	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_08.SM_Products_Can_08
+Products Can 09	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Can_09.SM_Products_Can_09
+Products canshort01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_canshort01.SM_Products_canshort01
+Products canshort02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_canshort02.SM_Products_canshort02
+Products canshort03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_canshort03.SM_Products_canshort03
+Products canshort04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_canshort04.SM_Products_canshort04
+Products cantall01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_cantall01.SM_Products_cantall01
+Products cantall02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_cantall02.SM_Products_cantall02
+Products cantall03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_cantall03.SM_Products_cantall03
+Products cantall04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_cantall04.SM_Products_cantall04
+Products Carton01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton01.SM_Products_Carton01
+Products Carton02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton02.SM_Products_Carton02
+Products Carton03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton03.SM_Products_Carton03
+Products Carton04	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton04.SM_Products_Carton04
+Products Carton05	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton05.SM_Products_Carton05
+Products Carton06	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Carton06.SM_Products_Carton06
+Products chipbag01a	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chipbag01a.SM_Products_chipbag01a
+Products chipbag01b	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chipbag01b.SM_Products_chipbag01b
+Products chipbag01c	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chipbag01c.SM_Products_chipbag01c
+Products chipbag02a	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chipbag02a.SM_Products_chipbag02a
+Products chipbag02b	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chipbag02b.SM_Products_chipbag02b
+Products chocolate03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_chocolate03.SM_Products_chocolate03
+Products ChocoSpread	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ChocoSpread.SM_Products_ChocoSpread
+Products curry	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_curry.SM_Products_curry
+Products energydrink01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_energydrink01.SM_Products_energydrink01
+Products energydrink02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_energydrink02.SM_Products_energydrink02
+Products energydrink03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_energydrink03.SM_Products_energydrink03
+Products hotsauce	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_hotsauce.SM_Products_hotsauce
+Products jar01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_jar01.SM_Products_jar01
+Products jar02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_jar02.SM_Products_jar02
+Products ketchup	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ketchup.SM_Products_ketchup
+Products Mayo	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Mayo.SM_Products_Mayo
+Products Mustard	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_Mustard.SM_Products_Mustard
+Products pb	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_pb.SM_Products_pb
+Products ramen01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ramen01.SM_Products_ramen01
+Products ramen02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ramen02.SM_Products_ramen02
+Products ramen03	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ramen03.SM_Products_ramen03
+Products ranch	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_ranch.SM_Products_ranch
+Products wine01	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_wine01.SM_Products_wine01
+Products wine02	CONVENIENCE STORE PRODUCTS	/Game/ConvenienceStoreProducts/Meshes/SM_Products_wine02.SM_Products_wine02
+decoCornerSofaSM	CUSTOMIZABLE TECH FURNITURE	/Game/AssetPacks/CustomizableTechFurniture/Meshes/decoCornerSofaSM.decoCornerSofaSM
+Barrel Destroyed	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Barrel_Destroyed.SM_Barrel_Destroyed
+Floor Cloth 01	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Floor_Cloth_01.SM_Floor_Cloth_01
+Garbage Destroyed 02	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Garbage_Destroyed_02.SM_Garbage_Destroyed_02
+Garbage Destroyed 05	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Garbage_Destroyed_05.SM_Garbage_Destroyed_05
+Garbage Props 01	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Garbage_Props_01.SM_Garbage_Props_01
+Garbage Props 02	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Garbage_Props_02.SM_Garbage_Props_02
+Metal Door Lock	DEEP SEWERS	/Game/Deep_Sewers/Models/Metal/SM_Metal_Door_Lock.SM_Metal_Door_Lock
+Wood Garbage 03	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Wood_Garbage_03.SM_Wood_Garbage_03
+Wood Garbage 02	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Wood_Garbage_02.SM_Wood_Garbage_02
+Wood Garbage 05	DEEP SEWERS	/Game/Deep_Sewers/Models/Garbage/SM_Wood_Garbage_05.SM_Wood_Garbage_05
+Wood Plank	DEEP SEWERS	/Game/Deep_Sewers/Models/Wood/SM_Wood_Plank.SM_Wood_Plank
+tunelExitLadder	DEEP SEWERS	/Game/Deep_Sewers/Blueprints/tunelExitLadder.tunelExitLadder
+DeskLamp15	DESK LAMP V01	/Game/AssetPacks/DeskLamp_v01/StaticMeshs/SM_DeskLamp15.SM_DeskLamp15
+DeskLamp27	DESK LAMP V01	/Game/AssetPacks/DeskLamp_v01/StaticMeshs/SM_DeskLamp27.SM_DeskLamp27
+DeskLamp09	DESK LAMP V01	/Game/AssetPacks/DeskLamp_v01/StaticMeshs/SM_DeskLamp09.SM_DeskLamp09
+DeskLamp22	DESK LAMP V01	/Game/AssetPacks/DeskLamp_v01/StaticMeshs/SM_DeskLamp22.SM_DeskLamp22
+drugPackageCrystalSmall	DRUG PACKAGES	/Game/StaticMeshes/DrugPackages/drugPackageCrystalSmall.drugPackageCrystalSmall
+drugPackageBrickBig01	DRUG PACKAGES	/Game/StaticMeshes/DrugPackages/drugPackageBrickBig01.drugPackageBrickBig01
+pillMakerSmall	DRUGS	/Game/Drugs/DrugLab/LabEquipmentModels/pillMakerSmall.pillMakerSmall
+millSmallCoffee	DRUGS	/Game/Drugs/DrugLab/LabEquipmentModels/millSmallCoffee.millSmallCoffee
+fluidMixerFlask	DRUGS	/Game/Drugs/DrugLab/FluidMixer/fluidMixerFlask.fluidMixerFlask
+smallElectricMixer	DRUGS	/Game/Drugs/DrugLab/Mixers/smallElectricMixer.smallElectricMixer
+tacka	DRUGS	/Game/Drugs/DrugLab/Mixers/tacka.tacka
+dryerSmall	DRUGS	/Game/Drugs/DrugLab/LabEquipmentModels/dryerSmall.dryerSmall
+containerMediumJar	DRUGS	/Game/Drugs/DrugLab/LabEquipmentModels/containerMediumJar.containerMediumJar
+growboxDoniczka	DRUGS	/Game/Drugs/DrugProduction/growboxDoniczka.growboxDoniczka
+Recycling Container	ENVIRONMENT PROPS	/Game/Environment_Props/Meshes/Recycling_Container.Recycling_Container
+Wooden Pallet 1	ENVIRONMENT PROPS	/Game/Environment_Props/Meshes/Wooden_Pallet_1.Wooden_Pallet_1
+Laptop	EQUIPMENT	/Game/StaticMeshes/Equipment/Laptop.Laptop
+monitor24	EQUIPMENT	/Game/StaticMeshes/Equipment/monitor24.monitor24
+Concrete Piece 02	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Concrete_Piece_02.SM_Concrete_Piece_02
+Concrete Piece 01	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Concrete_Piece_01.SM_Concrete_Piece_01
+Wood Piece 02	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Wood_Piece_02.SM_Wood_Piece_02
+Metal Piece 02	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Metal_Piece_02.SM_Metal_Piece_02
+Metal Piece 03	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Metal_Piece_03.SM_Metal_Piece_03
+Metal Piece 04	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Metal_Piece_04.SM_Metal_Piece_04
+Wood Piece 01	EXPLOSIONS MEGA PACK	/Game/AssetPacks/ExplosionsMegaPack/Meshes/Debris/SM_Wood_Piece_01.SM_Wood_Piece_01
+Picture 01	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_01.SM_Picture_01
+Picture 02	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_02.SM_Picture_02
+Picture 03	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_03.SM_Picture_03
+Picture 04	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_04.SM_Picture_04
+Picture 05	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_05.SM_Picture_05
+Picture 06	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_06.SM_Picture_06
+Picture 07	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_07.SM_Picture_07
+Picture 08	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_08.SM_Picture_08
+Picture 09	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_09.SM_Picture_09
+Picture 10	FRAMED OIL PAINTINGS	/Game/Framed_Oil_Paintings/Meshes/SM_Picture_10.SM_Picture_10
+deskDonaldShop	FURNITURE	/Game/StaticMeshes/Furniture/deskDonaldShop.deskDonaldShop
+Wheelbarrow	GARDEN PROPS	/Game/AssetPacks/GardenProps/Meshes/SM_Wheelbarrow.SM_Wheelbarrow
+TyreWithMud	GARDEN PROPS	/Game/AssetPacks/GardenProps/Meshes/SM_TyreWithMud.SM_TyreWithMud
+TrellisFence	GARDEN PROPS	/Game/AssetPacks/GardenProps/Meshes/SM_TrellisFence.SM_TrellisFence
+TrellisFenceSmall	GARDEN PROPS	/Game/AssetPacks/GardenProps/Meshes/SM_TrellisFenceSmall.SM_TrellisFenceSmall
+CandleStick 01	HALLOWEEN PACK	/Game/HalloweenPack/Meshes/SM_CandleStick_01.SM_CandleStick_01
+frame1 standing mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Pictures/frame1_standing_mesh.frame1_standing_mesh
+frame2 standing mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Pictures/frame2_standing_mesh.frame2_standing_mesh
+frame4 standing mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Pictures/frame4_standing_mesh.frame4_standing_mesh
+frame5 standing mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Pictures/frame5_standing_mesh.frame5_standing_mesh
+carpet2 mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/carpet2_mesh.carpet2_mesh
+carpet1 mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/carpet1_mesh.carpet1_mesh
+Holder 01 mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Candles/Holder_01_mesh.Holder_01_mesh
+Holder 02 mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Candles/Holder_02_mesh.Holder_02_mesh
+Holder 03c mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Candles/Holder_03c_mesh.Holder_03c_mesh
+Phone static mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Phone/Phone_static_mesh.Phone_static_mesh
+Radiator 01 mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/Radiator/Radiator_01_mesh.Radiator_01_mesh
+TV static mesh	HORROR ROOM	/Game/AssetPacks/HorrorRoom/Meshes/TV/TV_static_mesh.TV_static_mesh
+SinkCabinet	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_SinkCabinet.SM_SinkCabinet
+Chair 1	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_Chair_1.SM_Chair_1
+DrawersComplete	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_DrawersComplete.SM_DrawersComplete
+HangingKitchenCupboard	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_HangingKitchenCupboard.SM_HangingKitchenCupboard
+KitchenCabinetComplete	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_KitchenCabinetComplete.SM_KitchenCabinetComplete
+KitchenFridge	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_KitchenFridge.SM_KitchenFridge
+OvenComplete1	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_OvenComplete1.SM_OvenComplete1
+Table 1	KITCHEN	/Game/AssetPacks/Kitchen/Static_meshes/SM_Table_1.SM_Table_1
+ST Bamboo LG	INTERIOR PLANTS 01	/Game/InteriorPlants_01/Assets/Meshes/ST_Bamboo_LG.ST_Bamboo_LG
+ST Aloe MD	INTERIOR PLANTS 01	/Game/InteriorPlants_01/Assets/Meshes/ST_Aloe_MD.ST_Aloe_MD
+ST Bamboo MD	INTERIOR PLANTS 01	/Game/InteriorPlants_01/Assets/Meshes/ST_Bamboo_MD.ST_Bamboo_MD
+ST Fern MD	INTERIOR PLANTS 01	/Game/InteriorPlants_01/Assets/Meshes/ST_Fern_MD.ST_Fern_MD
+ST Sanseveria SM	INTERIOR PLANTS 01	/Game/InteriorPlants_01/Assets/Meshes/ST_Sanseveria_SM.ST_Sanseveria_SM
+Plant01	INTERIOR BATHROOM V01	/Game/AssetPacks/InteriorBathroom_v01/StaticMeshs/SM_Plant01.SM_Plant01
+Plant02	INTERIOR BATHROOM V01	/Game/AssetPacks/InteriorBathroom_v01/StaticMeshs/SM_Plant02.SM_Plant02
+Shelf02	INTERIOR BATHROOM V01	/Game/AssetPacks/InteriorBathroom_v01/StaticMeshs/SM_Shelf02.SM_Shelf02
+BathroomWallCabinet	INTERIOR BATHROOM V01	/Game/AssetPacks/InteriorBathroom_v01/StaticMeshs/SM_BathroomWallCabinet.SM_BathroomWallCabinet
+Beaker 500ml	LABORATORY EQUIPMENT	/Game/AssetPacks/Laboratory_Equipment/Meshes/Beaker_500ml.Beaker_500ml
+Laundry Cart Main	LAUNDROMAT PROPS	/Game/AssetPacks/Laundromat_Props/Meshes/SM_Laundry_Cart_Main.SM_Laundry_Cart_Main
+Laundry Table A	LAUNDROMAT PROPS	/Game/AssetPacks/Laundromat_Props/Meshes/SM_Laundry_Table_A.SM_Laundry_Table_A
+Laundry Table B	LAUNDROMAT PROPS	/Game/AssetPacks/Laundromat_Props/Meshes/SM_Laundry_Table_B.SM_Laundry_Table_B
+Washing Machine	LAUNDROMAT PROPS	/Game/AssetPacks/Laundromat_Props/Meshes/SM_Washing_Machine.SM_Washing_Machine
+biurko	MAIN MENU	/Game/MainMenu/biurko.biurko
+kokainaKupka	MAIN MENU	/Game/MainMenu/StaticMeshes/kokainaKupka.kokainaKupka
+popielniczka	MAIN MENU	/Game/MainMenu/StaticMeshes/popielniczka.popielniczka
+hajs	MAIN MENU	/Game/MainMenu/StaticMeshes/hajs.hajs
+cigarette	MAIN MENU	/Game/MainMenu/StaticMeshes/cigarette.cigarette
+creditCard	MAIN MENU	/Game/MainMenu/StaticMeshes/creditCard.creditCard
+apple set 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_apple_set_01.SM_apple_set_01
+apple set 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_apple_set_02.SM_apple_set_02
+clothes A 03	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_A_03.SM_clothes_A_03
+clothes A 04	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_A_04.SM_clothes_A_04
+Cardboard box 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Cardboard_box_02.SM_Cardboard_box_02
+Cardboard box 04	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Cardboard_box_04.SM_Cardboard_box_04
+Cardboard box 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Cardboard_box_01.SM_Cardboard_box_01
+Barbed wire 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Barbed_wire_01.SM_Barbed_wire_01
+clothes A 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_A_02.SM_clothes_A_02
+clothes A 05	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_A_05.SM_clothes_A_05
+clothes B 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_B_01.SM_clothes_B_01
+clothes B 03	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_B_03.SM_clothes_B_03
+clothes B 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_clothes_B_02.SM_clothes_B_02
+electrical contact 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_electrical_contact_01.SM_electrical_contact_01
+Dryer 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Dryer_01.SM_Dryer_01
+Electric Pole 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Electric_Pole_01.SM_Electric_Pole_01
+Electric Pole 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Electric_Pole_02.SM_Electric_Pole_02
+crumpled cup	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_crumpled_cup.SM_crumpled_cup
+cup	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_cup.SM_cup
+Electric Pole 04	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Electric_Pole_04.SM_Electric_Pole_04
+Electric Pole 05	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Electric_Pole_05.SM_Electric_Pole_05
+Garbage bag 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Garbage_bag_01.SM_Garbage_bag_01
+flagpole 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_flagpole_01.SM_flagpole_01
+Garbage bag 02	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Garbage_bag_02.SM_Garbage_bag_02
+Garbage bag green 03	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Garbage_bag_green_03.SM_Garbage_bag_green_03
+tin of paint 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_tin_of_paint_01.SM_tin_of_paint_01
+Wooden Box 01	MIDDLE EAST	/Game/MiddleEast/Meshes/SM_Wooden_Box_01.SM_Wooden_Box_01
+CeilingLight 4	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/Lights/SM_CeilingLight_4.SM_CeilingLight_4
+Bottle 1	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Bottle_1.SM_Bottle_1
+Bottle 4	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Bottle_4.SM_Bottle_4
+Bottle 5	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Bottle_5.SM_Bottle_5
+Can	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Can.SM_Can
+LightArrow	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_LightArrow.SM_LightArrow
+LightSquare	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/Lights/SM_LightSquare.SM_LightSquare
+EntranceCover	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/Entrance/SM_EntranceCover.SM_EntranceCover
+Monitor 1	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Monitor_1.SM_Monitor_1
+Monitor 2	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Monitor_2.SM_Monitor_2
+Shaker	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Shaker.SM_Shaker
+Table 4	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/Furniture/SM_Table_4.SM_Table_4
+Vent 1	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Vent_1.SM_Vent_1
+Vent 2	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_Vent_2.SM_Vent_2
+WallLight 2	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/Lights/SM_WallLight_2.SM_WallLight_2
+TrashCan	MODULAR BAR INTERIOR	/Game/ModularBarInterior/Meshes/BarProps/SM_TrashCan.SM_TrashCan
+Knife 01	OUTDOOR KIT	/Game/OutdoorKit/Meshes/Props/SM_Knife_01.SM_Knife_01
+Torch 01	OUTDOOR KIT	/Game/OutdoorKit/Meshes/Props/SM_Torch_01.SM_Torch_01
+CookingTripod 01	OUTDOOR KIT	/Game/OutdoorKit/Meshes/Props/SM_CookingTripod_01.SM_CookingTripod_01
+Matress 01	OUTDOOR KIT	/Game/OutdoorKit/Meshes/Props/SM_Matress_01.SM_Matress_01
+Pot 01	OUTDOOR KIT	/Game/OutdoorKit/Meshes/Props/SM_Pot_01.SM_Pot_01
+tLightSm	PSYCHEDELIC GANG	/Game/PsychedelicGang/CandleMarker/tLightSm.tLightSm
+tlightFireSm	PSYCHEDELIC GANG	/Game/PsychedelicGang/CandleMarker/tlightFireSm.tlightFireSm
+pendriveSM	PSYCHEDELIC GANG	/Game/PsychedelicGang/pendriveSM.pendriveSM
+BagA	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BagA.SM_BagA
+BagB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BagB.SM_BagB
+Basin	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Basin.SM_Basin
+Bowl	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Bowl.SM_Bowl
+BottleD	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BottleD.SM_BottleD
+Box 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Box_02.SM_Box_02
+BottleB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BottleB.SM_BottleB
+BottleC	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BottleC.SM_BottleC
+Box 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Box_01.SM_Box_01
+Cloth 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Cloth_01.SM_Cloth_01
+Cloth 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Cloth_02.SM_Cloth_02
+ConcreteRubble 03	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_ConcreteRubble_03.SM_ConcreteRubble_03
+ConcreteRubble 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_ConcreteRubble_02.SM_ConcreteRubble_02
+ConcreteRubble 04	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_ConcreteRubble_04.SM_ConcreteRubble_04
+BrokenCrate	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrokenCrate.SM_BrokenCrate
+BrickB 03	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrickB_03.SM_BrickB_03
+BrickC 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrickC_01.SM_BrickC_01
+BrickC 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrickC_02.SM_BrickC_02
+BrickB 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrickB_02.SM_BrickB_02
+BrickB 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_BrickB_01.SM_BrickB_01
+Bucket	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Bucket.SM_Bucket
+Concrete 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Concrete_01.SM_Concrete_01
+JerryCan	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_JerryCan.SM_JerryCan
+Glass	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Glass.SM_Glass
+Jug	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Jug.SM_Jug
+MilkBox	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_MilkBox.SM_MilkBox
+NewsPaper 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_NewsPaper_01.SM_NewsPaper_01
+NewsPaper 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_NewsPaper_02.SM_NewsPaper_02
+FoldingChair	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_FoldingChair.SM_FoldingChair
+NewsPaper 03	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_NewsPaper_03.SM_NewsPaper_03
+PizzaBox 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PizzaBox_02.SM_PizzaBox_02
+PizzaBox 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PizzaBox_01.SM_PizzaBox_01
+Plank 03	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Plank_03.SM_Plank_03
+Plank 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Plank_02.SM_Plank_02
+Plank 04	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Plank_04.SM_Plank_04
+PlasticBucket	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PlasticBucket.SM_PlasticBucket
+Radiator	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Radiator.SM_Radiator
+PropaneTank 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PropaneTank_02.SM_PropaneTank_02
+ShoeBox	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_ShoeBox.SM_ShoeBox
+Sink	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Sink.SM_Sink
+PropaneTank 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PropaneTank_01.SM_PropaneTank_01
+Scrap 04	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Scrap_04.SM_Scrap_04
+PlateA	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PlateA.SM_PlateA
+PlateB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PlateB.SM_PlateB
+PlasticChair	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_PlasticChair.SM_PlasticChair
+Plank 05	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Plank_05.SM_Plank_05
+Scrap 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Scrap_01.SM_Scrap_01
+Roll	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Roll.SM_Roll
+Rebar	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Rebar.SM_Rebar
+Scrap 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Scrap_02.SM_Scrap_02
+SmallBox	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SmallBox.SM_SmallBox
+SodaCan 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SodaCan_02.SM_SodaCan_02
+SprayCanA 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanA_01.SM_SprayCanA_01
+SprayCanA 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanA_02.SM_SprayCanA_02
+SprayCanB 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanB_01.SM_SprayCanB_01
+SprayCanC 01	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanC_01.SM_SprayCanC_01
+SprayCanB 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanB_02.SM_SprayCanB_02
+SprayCanC 02	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_SprayCanC_02.SM_SprayCanC_02
+TrashbagA	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TrashbagA.SM_TrashbagA
+TinB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TinB.SM_TinB
+TapedBox	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TapedBox.SM_TapedBox
+TinA	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TinA.SM_TinA
+Trashcan	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Trashcan.SM_Trashcan
+Stool	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_Stool.SM_Stool
+TrashcanLid	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TrashcanLid.SM_TrashcanLid
+TrashbagB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_TrashbagB.SM_TrashbagB
+WindowA	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_WindowA.SM_WindowA
+WindowB	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_WindowB.SM_WindowB
+WindowC	RUBBLE DEBRIS TRASH	/Game/RubbleDebrisTrash/Models/SM_WindowC.SM_WindowC
+Teapot02	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Teapot02.SM_Teapot02
+Microwave01	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Microwave01.SM_Microwave01
+Refrigerator01	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Refrigerator01.SM_Refrigerator01
+Refrigerator02	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Refrigerator02.SM_Refrigerator02
+Stove01	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Stove01.SM_Stove01
+Teapot01	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Teapot01.SM_Teapot01
+Hood01	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Hood01.SM_Hood01
+Hood01Hose	SOVIET HOUSEHOLD	/Game/SovietHousehold/Meshes/Objects/SM_Hood01Hose.SM_Hood01Hose
+Chandelier01	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_Chandelier01.SM_Chandelier01
+TableLamp01	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_TableLamp01.SM_TableLamp01
+Lamp01	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_Lamp01.SM_Lamp01
+Chandelier07	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_Chandelier07.SM_Chandelier07
+Chandelier05	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_Chandelier05.SM_Chandelier05
+Chandelier08	SOVIET LAMPS	/Game/SovietLamps/Meshes/Objects/SM_Chandelier08.SM_Chandelier08
+Medicine01G	SOVIET MEDICINE	/Game/SovietMedicine/Meshes/Objects/SM_Medicine01G.SM_Medicine01G
+Medicine01L	SOVIET MEDICINE	/Game/SovietMedicine/Meshes/Objects/SM_Medicine01L.SM_Medicine01L
+Medicine01SET01	SOVIET MEDICINE	/Game/SovietMedicine/Meshes/Objects/SM_Medicine01SET01.SM_Medicine01SET01
+Medicine01SET02	SOVIET MEDICINE	/Game/SovietMedicine/Meshes/Objects/SM_Medicine01SET02.SM_Medicine01SET02
+Medicine01X	SOVIET MEDICINE	/Game/SovietMedicine/Meshes/Objects/SM_Medicine01X.SM_Medicine01X
+Angel Statue	STATUES COLLECTION	/Game/Statues_Collection/Meshes/SM_Angel_Statue.SM_Angel_Statue
+Grief Statue	STATUES COLLECTION	/Game/Statues_Collection/Meshes/SM_Grief_Statue.SM_Grief_Statue
+Mary Statue	STATUES COLLECTION	/Game/Statues_Collection/Meshes/SM_Mary_Statue.SM_Mary_Statue
+SantaMaria	STATUES COLLECTION	/Game/Statues_Collection/Meshes/SM_SantaMaria.SM_SantaMaria
+bulbOuter02	STREET PROPS	/Game/StaticMeshes/StreetProps/bulbOuter02.bulbOuter02
+bulbOuter01	STREET PROPS	/Game/StaticMeshes/StreetProps/bulbOuter01.bulbOuter01
+hangingShoes03	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes03.hangingShoes03
+hangingShoes05	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes05.hangingShoes05
+hangingShoes07	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes07.hangingShoes07
+hangingShoes01	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes01.hangingShoes01
+hangingShoes09	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes09.hangingShoes09
+hangingShoes08	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes08.hangingShoes08
+hangingShoes10	STREET PROPS	/Game/StaticMeshes/StreetProps/HangingShoes/hangingShoes10.hangingShoes10
+twoTowersRubberDoll	STREET PROPS	/Game/StaticMeshes/StreetProps/twoTowersRubberDoll.twoTowersRubberDoll
+ConcreteTrashBin	TRASH BINS	/Game/StaticMeshes/TrashBins/ConcreteTrashBin.ConcreteTrashBin
+Chemical 04	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Chemical/SM_Chemical_04.SM_Chemical_04
+Chemical 05	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Chemical/SM_Chemical_05.SM_Chemical_05
+Conical flask mid	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Conical_flask/SM_Conical_flask_mid.SM_Conical_flask_mid
+Liquid N tank	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Liquid_N_tank/SM_Liquid_N_tank.SM_Liquid_N_tank
+simple table 01	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Table/SM_simple_table_01.SM_simple_table_01
+hot air oven	VIRUS LABORATORY	/Game/AssetPacks/Virus_Laboratory/Meshes/Hot_air_oven/SM_hot_air_oven.SM_hot_air_oven
+WindowBars01	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars01.WindowBars01
+WindowBars02	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars02.WindowBars02
+WindowBars04	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars04.WindowBars04
+WindowBars05	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars05.WindowBars05
+WindowBars06	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars06.WindowBars06
+WindowBars07	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars07.WindowBars07
+WindowBars08	WINDOW BARS	/Game/StaticMeshes/WindowBars/WindowBars08.WindowBars08
+Window01Panel	WINDOW PANELS	/Game/StaticMeshes/WindowPanels/Window01Panel.Window01Panel
+Window02Panel	WINDOW PANELS	/Game/StaticMeshes/WindowPanels/Window02Panel.Window02Panel
+
+HIDDEN (0)

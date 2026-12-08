@@ -424,8 +424,16 @@ local function load()
         end
     end
     if BEARDS[tonumber(data.beard) or 0] then state.beard = tonumber(data.beard) end
-    if type(data.hairColour) == "string" and hairColourListed[data.hairColour] then state.hairColour = data.hairColour end
+    -- (also a colour no barber has: a dye of the Kowloon hair dyers, coop/kshop.lua)
+    if type(data.hairColour) == "string" and (hairColourListed[data.hairColour] or hairColourAllowed[data.hairColour]) then state.hairColour = data.hairColour end
     state.hairOff = data.hairOff == true
+    -- (outfits a cloth dyer of Kowloon has dyed: outfit -> "rrggbb")
+    state.dyes = {}
+    if type(data.dyes) == "table" then
+        for id, hex in pairs(data.dyes) do
+            if byId[id] and type(hex) == "string" and hex:match("^%x%x%x%x%x%x$") then state.dyes[id] = hex end
+        end
+    end
     local g = tonumber(data.glasses) or 0
     if S().glasses[g] and state.ownedGlasses[gk(g)] then state.glasses = g else state.glasses = 0 end
     if type(data.ownedWatches) == "table" then
@@ -520,7 +528,8 @@ end
 
 function Look.current()
     load()
-    return { body = byId[state.outfit].body, head = S().faces[state.face], hair = hairWorn(), hat = hatMesh(), glasses = glassesMesh(), beard = beardWorn(), watch = watchCode(), arms = true }
+    local dye = state.dyes and state.dyes[state.outfit]
+    return { body = byId[state.outfit].body .. (dye and ("@" .. dye) or ""), head = S().faces[state.face], hair = hairWorn(), hat = hatMesh(), glasses = glassesMesh(), beard = beardWorn(), watch = watchCode(), arms = true }
 end
 
 local function describe(owner)
@@ -530,7 +539,9 @@ local function describe(owner)
     -- (the colours in fields of their own: a game of an older version reads the meshes as it
     -- always did and shows them in the colour they come in)
     -- (wt: the watch, "" for none; a game of before the watches does not read it)
-    return { b = l.body, h = l.head, r = hair, c = l.hat, g = l.glasses, w = beard, hc = hairColour, bc = beardColour, wt = l.watch, p = owner }
+    -- (bd: the outfit's dye, "rrggbb"; a game of before the cloth dyers does not read it)
+    local body, dye = tostring(l.body):match("^([^@]*)@?(.*)$")
+    return { b = body, h = l.head, r = hair, c = l.hat, g = l.glasses, w = beard, hc = hairColour, bc = beardColour, wt = l.watch, bd = dye ~= "" and dye or nil, p = owner }
 end
 
 -- Tells the other players in the world how we look.
@@ -558,11 +569,12 @@ Net.on("look", function(sender, data)
     local hairColour = type(data.hc) == "string" and hairColourAllowed[data.hc] and data.hc or nil
     local beardColour = type(data.bc) == "string" and hairColourAllowed[data.bc] and data.bc or nil
     local watch = type(data.wt) == "string" and watchAllowed[data.wt] and data.wt or ""
-    Avatar.setLook(who, { body = "" .. body, head = head, hair = dressed(hair, hairColour), hat = hat, glasses = glasses, beard = dressed(beard, beardColour), watch = watch, arms = true })
+    local dye = type(data.bd) == "string" and data.bd:match("^%x%x%x%x%x%x$") or nil
+    Avatar.setLook(who, { body = body .. (dye and ("@" .. dye) or ""), head = head, hair = dressed(hair, hairColour), hat = hat, glasses = glasses, beard = dressed(beard, beardColour), watch = watch, arms = true })
     vlog("Look: %s wears %s", Net.name(who), body)
     if World.role == "host" then
         for id in pairs(World.inWorld) do
-            if id ~= sender then Net.send("look", { b = body, h = head, r = hair, c = hat, g = glasses, w = beard, hc = hairColour, bc = beardColour, wt = watch, p = sender }, id) end
+            if id ~= sender then Net.send("look", { b = body, h = head, r = hair, c = hat, g = glasses, w = beard, hc = hairColour, bc = beardColour, wt = watch, bd = dye, p = sender }, id) end
         end
     end
 end)
@@ -1085,7 +1097,7 @@ local function icon(id, size)
     if not tex then return nil end
     local img = scr.new("Image")
     pcall(function() img:SetBrushFromTexture(tex, false) end)
-    if def.angle then pcall(function() img:SetRenderTransformAngle(def.angle) end) end
+    if def.angle then pcall(function() img:SetRenderAngle(def.angle) end) end
     if def.opacity then pcall(function() img:SetRenderOpacity(def.opacity) end) end
     return scr.sized(img, size, size)
 end
@@ -1313,6 +1325,38 @@ local function stale()
     end
 end
 
+-- The figure of the "who are you" screen stands a little in front of the player, right of
+-- the panel. With a wall there it could not be seen: the player is turned to where the way
+-- to the figure's place (and a little beyond) is free, the nearest such turn.
+local function turnToFreeView()
+    local player = World.player()
+    local ok, eye, tx = pcall(view)
+    if not player or not ok or not eye then return end
+    local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+    local yaw = player:K2_GetActorRotation().Yaw
+    pcall(function() yaw = player:GetControlRotation().Yaw end)
+    local F = 125
+    local right = (2 * FIGURE_X - 1) * tx * F
+    local function blocked(a)
+        local r = math.rad(a)
+        local far = 1.8
+        local to = { X = eye.X + (math.cos(r) * (F + CAMERA_FORWARD) - math.sin(r) * right) * far,
+                     Y = eye.Y + (math.sin(r) * (F + CAMERA_FORWARD) + math.cos(r) * right) * far, Z = eye.Z }
+        local hit = {}
+        local got, v = pcall(function() return KSL:LineTraceSingle(player, eye, to, 0, false, {}, 0, hit, true, {}, {}, 0) end)
+        return got and v == true
+    end
+    for _, turn in ipairs({ 0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 }) do
+        if not blocked(yaw + turn) then
+            if turn ~= 0 then
+                pcall(function() player:GetController():SetControlRotation({ Pitch = 0, Yaw = yaw + turn, Roll = 0 }) end)
+                log("Look: turned %d degrees for the start screen (a wall was in front)", turn)
+            end
+            return
+        end
+    end
+end
+
 function Look.openStart()
     stale()
     if scr or not World.player() then return false end
@@ -1323,6 +1367,7 @@ function Look.openStart()
     -- the colour of the style that is chosen)
     state.hairOff, state.hairColour = false, nil
     if not frame("WHO ARE YOU?") then return false end
+    pcall(turnToFreeView)
     hold()
     Look.page = "start"
     renderStart()
@@ -1337,6 +1382,8 @@ local function changed()
     save()
     Look.announce()
 end
+-- (for a change of the look made elsewhere: the Kowloon hair dyers, coop/kshop.lua)
+Look.commit = changed
 
 local shopScroll = 0
 
@@ -1819,7 +1866,7 @@ renderBarber = function()
         if men then state.beard = pick.beard end
         pick.had = pick.hair
         changed()
-        Hud.toast("Olivia: there you go", 4)
+        Hud.toast(((Look.store and Look.store.NAME) or "Olivia") .. ": there you go", 4)
         renderBarber()
     end)
     if not differs or money < total then scr.enable(payButton, false) end

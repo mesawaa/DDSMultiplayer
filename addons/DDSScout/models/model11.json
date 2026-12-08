@@ -1,0 +1,5 @@
+{"version":1,"name":"model11","pieces":[
+{"kind":"mesh","pitch":0,"solid":true,"sz":1,"z":0,"y":38.84,"x":152.49,"sy":1,"sx":1,"mesh":"/Game/StaticMeshes/StreetProps/fencePrivate02Part.fencePrivate02Part","yaw":285,"roll":0},
+{"kind":"mesh","pitch":0,"mesh":"/Game/MiddleEast/Meshes/SM_Barbed_wire_01.SM_Barbed_wire_01","solid":true,"sz":0.7774,"z":211.19,"y":17.15,"x":63.42,"sy":0.7774,"sx":0.5724,"mats":["/Game/MiddleEast/Materials/M_Barbed_wire_01_Inst.M_Barbed_wire_01_Inst","/Game/MiddleEast/Materials/M_Barbed_wire_01_Inst.M_Barbed_wire_01_Inst"],"yaw":195,"roll":0},
+{"kind":"mesh","pitch":0,"mesh":"/Game/MiddleEast/Meshes/SM_Barbed_wire_01.SM_Barbed_wire_01","solid":true,"sz":0.7774,"z":211.19,"y":-12.66,"x":-72.24,"sy":0.7774,"sx":0.5724,"mats":["/Game/MiddleEast/Materials/M_Barbed_wire_01_Inst.M_Barbed_wire_01_Inst","/Game/MiddleEast/Materials/M_Barbed_wire_01_Inst.M_Barbed_wire_01_Inst"],"yaw":195,"roll":0}
+]}

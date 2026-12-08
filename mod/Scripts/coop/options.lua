@@ -226,10 +226,9 @@ local CONFIG = Core.MOD_DIR .. "/Scripts/config.lua"
 -- `zero` = what 0 means; `desc` = grey words under the name; `warn` = yellow words on a
 -- group's title line, after its grey words; `choices` = the words a setting goes through.
 local SETTINGS = {
-    -- the storyline switch is near the top: switching it off is how quests are shared
-    { group = "STORY", note = "after a restart; the host's counts" },
-    { key = "Story", sync = true, name = "Independent story",
-        desc = "ON: every player has their own quests and level of the story. OFF: one storyline for everybody, the quests are shared." },
+    { group = "EXPANSIONS", note = "after a restart; the host's count" },
+    { key = "Bends", name = "The Bends" },
+    { key = "Kowloon", name = "Kowloon" },
     { group = "CO-OP" },
     { key = "ShowPlayersOnMap", name = "Other players on the map" },
     { key = "PopulationPerExtraPlayer", name = "Street population per extra player", min = 0, max = 3, step = 0.1 },
@@ -249,6 +248,9 @@ local SETTINGS = {
     { key = "PoliceDogChance", name = "Police dog chance", min = 0, max = 1, step = 0.05 },
     { key = "SoloExtras", name = "Card room, clothes shop, and extras in singleplayer" },
     { key = "CardRoomAlwaysOpen", name = "Club open at any hour" },
+    { key = "JunkBuyer", name = "Trash man in East Oldtown" },
+    { key = "Demos", name = "DEMOS market in Shady Comm" },
+    { key = "DemosLevel", name = "DEMOS from level", min = 1, max = 35, step = 1 },
     { key = "Verbose", name = "Detailed log" },
     { group = "SYNC", note = "after a restart; every player the same",
         warn = "Switching these off is not thoroughly tested." },
@@ -271,7 +273,11 @@ local SETTINGS = {
     { key = "TagRespect1x1", name = "Respect of a 1x1 tag, times", min = 0.25, max = 10, step = 0.25 },
     { key = "TagRespect2x1", name = "Respect of a 2x1 tag, times", min = 0.25, max = 10, step = 0.25 },
     { key = "TagRespect3x2", name = "Respect of a 3x2 tag, times", min = 0.25, max = 10, step = 0.25 },
+    { key = "TagSeconds", name = "A tag takes, seconds", min = 0.5, max = 20, step = 0.5 },
     { key = "TagLifetimeMinutes", name = "A tag lasts, minutes", min = 5, max = 240, step = 5 },
+    { group = "STORY", note = "after a restart; the host's counts" },
+    { key = "Story", sync = true, name = "Independent story",
+        desc = "ON: every player has their own quests and level of the story. OFF: one storyline for everybody, the quests are shared." },
 }
 
 local fileValues = nil   -- what config.lua says right now (a table), read when the page is drawn
@@ -311,6 +317,11 @@ local function keep(key, tbl, value)
         kept[tbl][key] = value
     else
         kept[key] = value
+    end
+    -- (the two expansions are off for who has settings that say nothing of them: with the first
+    -- setting kept, what they are now is kept with it)
+    for _, name in ipairs(Core.EXPANSIONS) do
+        if kept[name] == nil then kept[name] = Core.config[name] ~= false end
     end
     local function sorted(t, tables)
         local names = {}
@@ -440,7 +451,7 @@ local function restoreKept()
                 for name, v in pairs(value) do
                     local has = type(file[key]) == "table" and file[key][name]
                     local known = key == "Experimental" or (type(file[key]) == "table" and file[key][name] ~= nil)
-                    if type(v) == "boolean" and known and has ~= v and not (key == "Experimental" and v == false and has == nil) then
+                    if type(v) == "boolean" and known and has ~= v and not (key == "Experimental" and v == Core.switchDefault(name) and has == nil) then
                         if writeValue(name, key == "Sync" and true or key, v) then count = count + 1 end
                     end
                 end
@@ -478,6 +489,7 @@ local function set(s, value)
         fileValues = evaluate(readFile() or "") or fileValues
     else
         Core.config[s.key] = value
+        if s.key == "Bends" or s.key == "Kowloon" then pcall(Core.applyExpansions) end
     end
     log("Options: %s%s = %s", s.sync and "Sync." or "", s.key, literal(value))
 end
@@ -590,6 +602,20 @@ local function repairPage(inner)
         pcall(Hud.toast, string.format("%d jars, boxes and bags drawn again", n), 4)
     end)
     row(inner, "Redraw jars, boxes and packages", nil, { redraw.widget })
+    -- the Kowloon city addon builds all of the city again (walls or furniture that went missing)
+    local Kowloon = package.loaded["coop.kowloon"]
+    if Core.expansion("Kowloon") and type(Kowloon) == "table" and Kowloon.inWorld and Kowloon.inWorld() then
+        local again = scr.button("REDRAW", nil, function()
+            local f = io.open(Kowloon.DIR .. "/cmd.txt", "w")
+            if f then
+                f:write("redraw")
+                f:close()
+                pcall(Hud.toast, "Kowloon is being built again", 4)
+                close()
+            end
+        end)
+        row(inner, "Redraw Kowloon", nil, { again.widget })
+    end
     if World.shared() then
         local guest = World.role == "guest"
         local b = scr.button("RESYNC", nil, function()
@@ -605,6 +631,17 @@ local function repairPage(inner)
     if type(Clients) == "table" and Clients.ask then
         local fix = scr.button("FIX", nil, function() Clients.ask() end)
         row(inner, "Repair dealers and clients that stopped answering", "A dealer who never reports his cash, a client who never orders again", { fix.widget })
+    end
+    -- the dark-net market's USB stick, for a world where no package of Eddie's can bring it
+    local Letters = package.loaded["coop.letters"]
+    if type(Letters) == "table" and Letters.canGiveStick and Letters.canGiveStick() then
+        local give = scr.button("GIVE", nil, function()
+            if Letters.giveStick() then
+                pcall(Hud.toast, "USB stick added to your pockets", 4)
+                close()
+            end
+        end)
+        row(inner, "USB stick", nil, { give.widget })
     end
     local move = scr.button("UNSTUCK", nil, function()
         close()
@@ -723,7 +760,7 @@ local BINDS = {
     { key = "StrutKey", name = "Strut walk", default = "CAPS_LOCK" },
     { key = "ThirdPersonKey", name = "Third-person view", default = "P" },
     { group = "WORLD" },
-    { key = "WardrobeKey", name = "Use the mod's places", desc = "Clothes shops, the barber, the card room, the slot machines", default = "U" },
+    { key = "WardrobeKey", name = "Use the mod's places", desc = "F uses them. This key does the same wherever the game has F for something of its own", default = "U" },
     { key = "TagNextKey", name = "Next tag", desc = "While the spray marker is out", default = "R" },
     { key = "TagPaintKey", name = "Coats of paint", desc = "While the spray marker is out", default = "C" },
     { key = "DeliveryListKey", name = "Sort the task list", desc = "Delivery list. Long press: hide/show what others have marked", default = "O" },
