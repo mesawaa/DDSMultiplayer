@@ -1307,6 +1307,14 @@ local function pay(player, amount, what)
     if missing > 0 then Hud.bankTransfer(true, missing, what, "KOWLOON") end
 end
 
+-- Money into the player's pockets and backpack only, no bank: what found room (the count says it).
+local function pocket(player, amount)
+    if amount <= 0 then return 0 end
+    local before = cash(player)
+    pcall(function() player:addMoney(amount, true, {}) end)
+    return math.max(0, math.min(amount, math.floor(cash(player) - before + 0.5)))
+end
+
 local function say(player, text)
     pcall(function() player.dialogueWidget.txtDialLine:SetText(FText(text)) end)
 end
@@ -2022,6 +2030,6 @@ function KShop.keeperOf(key)
 end
 function KShop.pool() return pool end
 function KShop.adopt(pl) byKey[pl.key] = pl end
-KShop.cash, KShop.pay, KShop.say = cash, pay, say
+KShop.cash, KShop.pay, KShop.say, KShop.pocket = cash, pay, say, pocket
 
 return KShop

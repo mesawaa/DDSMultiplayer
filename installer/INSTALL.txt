@@ -1,4 +1,4 @@
-DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.1-test10
+DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.1-test11
 ======================================================================
 
 A TEST BUILD: not a release. Everybody who plays together needs this zip.
@@ -8,7 +8,7 @@ a walled city south of the port (a second mod in this zip, KowloonCity).
 
 Windows only. You need Drug Dealer Simulator on Steam, and you and the host
 must be Steam friends. Up to four can play together. Everybody must have this
-same version (v0.20.1-test10); the mod refuses to connect different versions,
+same version (v0.20.1-test11); the mod refuses to connect different versions,
 and this one does not play with any other version, 0.20.0 included.
 
 
@@ -24,7 +24,7 @@ INSTALL
 5. Start the game from Steam.
 
 CHECK: the main menu now has a MULTIPLAYER entry below SETTINGS. Open it:
-the line under NOT IN A LOBBY starts with "Mod v0.20.1-test10".
+the line under NOT IN A LOBBY starts with "Mod v0.20.1-test11".
 
 Updating from an older version: same steps. The installer replaces the old mod
 and keeps the songs in the mod's Music folder and what you changed in MOD

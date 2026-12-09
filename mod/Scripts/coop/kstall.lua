@@ -740,14 +740,18 @@ local function collect(player, store)
     if not s then return "Nothing for you." end
     local amount = s and math.floor(s.cash or 0) or 0
     if amount <= 0 then return "Nothing yet." end
+    -- only what finds room on the player leaves the safe; the rest waits there
+    local placed = KShop.pocket(player, amount)
+    if placed <= 0 then return "Not enough space, the rest is in the safe boss." end
     if guest() then
-        Net.send("kstc", { z = zone }, hostId())
+        -- (the host takes it out of the safe and says how much there was; more than that goes back)
+        Net.send("kstc", { z = zone, a = placed }, hostId())
     else
-        s.cash = math.max(0, math.floor(((s.cash or 0) - amount) * 100 + 0.5) / 100)
+        s.cash = math.max(0, math.floor(((s.cash or 0) - placed) * 100 + 0.5) / 100)
         touch(zone)
-        KShop.pay(player, amount, "Kowloon stall")
     end
-    return string.format("$%d. Count it.", amount)
+    if placed < amount then return string.format("$%d. Not enough space, the rest is in the safe boss.", placed) end
+    return string.format("$%d. Count it.", placed)
 end
 
 Net.on("kstn", function(sender, data)
@@ -771,16 +775,21 @@ Net.on("kstc", function(sender, data)
     if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
     local s = stalls()[data.z]
     if not s then return end
-    local amount = math.floor(s.cash or 0)
-    if amount <= 0 then return end
-    s.cash = math.max(0, math.floor((s.cash - amount) * 100 + 0.5) / 100)
-    touch(data.z)
-    Net.send("kstp", { z = data.z, a = amount }, sender)
+    -- (the guest has already pocketed `a`, what found room on them)
+    local placed = math.floor(tonumber(data.a) or 0)
+    if placed <= 0 or placed >= 1000000 then return end
+    local amount = math.min(placed, math.floor(s.cash or 0))
+    if amount > 0 then
+        s.cash = math.max(0, math.floor((s.cash - amount) * 100 + 0.5) / 100)
+        touch(data.z)
+    end
+    Net.send("kstp", { z = data.z, a = amount, p = placed }, sender)
 end)
 Net.on("kstp", function(sender, data)
     if not live() or not guest() or sender ~= hostId() then return end
-    local amount, player = math.floor(tonumber(data.a) or 0), World.player()
-    if amount > 0 and amount < 1000000 and player then KShop.pay(player, amount, "Kowloon stall") end
+    -- the safe had less than the guest pocketed (somebody collected first): the difference goes back
+    local over, player = math.floor((tonumber(data.p) or 0) - (tonumber(data.a) or 0)), World.player()
+    if over > 0 and over < 1000000 and player then pcall(function() player:chargeMoney(over, false) end) end
 end)
 Net.on("kstm", function(sender, data)
     if not live() or not guest() or sender ~= hostId() or type(data.m) ~= "string" then return end
