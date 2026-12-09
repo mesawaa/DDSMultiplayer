@@ -798,6 +798,7 @@ end
 -- The figure turns slowly by itself. Holding the left mouse button on it (the part of the
 -- screen right of the panel) stops it, and dragging turns it by hand; a few seconds after
 -- the button is let go it turns by itself again.
+local freeSpot               -- (below)
 local SPIN = 12              -- degrees per second
 local DRAG = 0.45            -- degrees per pixel dragged
 local RESUME = 4             -- seconds after letting go
@@ -837,8 +838,50 @@ Core.onTick(function()
     if spin.force then spin.yaw, spin.resumeAt = spin.force, now + 1 end     -- tests
     if not spin.grabbed and now >= spin.resumeAt then spin.yaw = spin.yaw + SPIN * step end
     spin.yaw = spin.yaw % 360
+    -- (the screens without a fitting spot keep the figure where the camera shows it)
+    if mirrorAt.free then
+        local ok, at = pcall(freeSpot)
+        if ok and at then
+            local dx, dy, dz = at.x - mirrorAt.x, at.y - mirrorAt.y, at.z - mirrorAt.z
+            mirrorAt.x, mirrorAt.y, mirrorAt.z, mirrorAt.facing = at.x, at.y, at.z, at.facing
+            -- (its light goes with it)
+            if math.abs(dx) + math.abs(dy) + math.abs(dz) > 0.5 and mirror.light then
+                pcall(function()
+                    if not valid(mirror.light) then return end
+                    local l = mirror.light:K2_GetActorLocation()
+                    mirror.light:K2_SetActorLocation({ X = l.X + dx, Y = l.Y + dy, Z = l.Z + dz }, false, {}, true)
+                end)
+            end
+        end
+    end
     pcall(Avatar.moveStandIn, mirror, mirrorAt.x, mirrorAt.y, mirrorAt.z, mirrorAt.facing + spin.yaw)
 end)
+
+-- Where the half-size figure of the screens without a fitting spot stands (the start screen): close
+-- by (a wall or a lamp post further off cannot hide it), in the middle of the part of the picture the
+-- panel leaves free, between the bar at the top and the button at the bottom. Taken from the game's
+-- camera itself (where it is, where it looks, its field of view), so that it is right whatever the
+-- camera does: still on its way back from a dialogue, or not yet where the player's body is just
+-- after joining a world. nil when the camera cannot be read.
+freeSpot = function()
+    local player = World.player()
+    local cm = player and player:GetController().PlayerCameraManager
+    if not cm then return nil end
+    local c, rot, fov = cm:GetCameraLocation(), cm:GetCameraRotation(), cm:GetFOVAngle()
+    if not (c and rot and tonumber(fov)) or fov < 20 or fov > 170 then return nil end
+    local _, _, w, h = Look.mouse()
+    local tx = math.tan(math.rad(fov / 2))
+    local ty = tx * (h or 9) / (w or 16)
+    local r = math.rad(rot.Yaw)
+    local F = 125
+    local right = (2 * FIGURE_X - 1) * tx * F
+    -- (on the "who are you" screen a little lower: the MALE | FEMALE switch is above it)
+    local up = (1 - 2 * (Look.page == "start" and 0.57 or 0.475)) * ty * F
+    local x = c.X + math.cos(r) * F - math.sin(r) * right
+    local y = c.Y + math.sin(r) * F + math.cos(r) * right
+    -- (a half-size figure's middle is 45 below where it is put)
+    return { x = x, y = y, z = c.Z + up + 45, facing = math.deg(math.atan(c.Y - y, c.X - x)) }
+end
 
 local function showMirror()
     local player = World.player()
@@ -858,40 +901,31 @@ local function showMirror()
         x, y, loc.Z, size = spot.x, spot.y, spot.z, spot.size or 1
         facing = math.deg(math.atan(loc.Y - y, loc.X - x))
     else
-        -- Half size and close by (a wall or a lamp post further off cannot hide it), in
-        -- the middle of the part of the picture the panel leaves free, between the bar at
-        -- the top and the button at the bottom.
-        local eye, tx, ty = loc, 1, 0.5625
-        local ok, e, a, b = pcall(view)
-        if ok and e then eye, tx, ty = e, a, b end
-        local F = 125
-        local right = (2 * FIGURE_X - 1) * tx * F
-        -- (on the "who are you" screen a little lower: the MALE | FEMALE switch is above it)
-        local up = (1 - 2 * (Look.page == "start" and 0.57 or 0.475)) * ty * F
-        -- (the camera is a little in front of where the player stands)
-        x = eye.X + math.cos(r) * (F + CAMERA_FORWARD) - math.sin(r) * right
-        y = eye.Y + math.sin(r) * (F + CAMERA_FORWARD) + math.cos(r) * right
-        facing = math.deg(math.atan(eye.Y - y, eye.X - x))
-        size = 0.5 * F / 125
-        loc.Z = (ok and e) and (eye.Z + up + 45 * F / 125) or (loc.Z + 100)       -- a half-size figure's middle is 45 below this
+        local at = freeSpot()
+        if at then
+            x, y, loc.Z, facing, size = at.x, at.y, at.z, at.facing, 0.5
+        else
+            x, y, loc.Z, facing, size = loc.X + math.cos(r) * 135, loc.Y + math.sin(r) * 135, loc.Z + 100, yaw + 180, 0.5
+        end
     end
     local since = mirrorAt and mirrorAt.since or os.clock()
     if mirror and mirrorKey == key and valid(mirror.body) then
-        mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since }
+        mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since, free = not spot }
         return
     end
     removeMirror()
     mirror = Avatar.buildStandIn(l, x, y, loc.Z, facing, nil)
     if mirror then pcall(function() mirror.body:SetActorScale3D({ X = size, Y = size, Z = size }) end) end
     mirrorKey = key
-    mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since }
+    mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since, free = not spot }
     -- Light of its own from above and a little in front, so that it can be seen at night
     -- and in dark rooms. It reaches the figure only (Avatar.lightFromAbove): the room stays
     -- as it is. (All of it is in this game only, like the figure.)
     if mirror then
         local toX, toY = loc.X - x, loc.Y - y
         local n = math.max(1, math.sqrt(toX * toX + toY * toY))
-        pcall(Avatar.lightFromAbove, mirror, x + toX / n * 70 * size, y + toY / n * 70 * size, loc.Z + 150 * size, 420 * size, 6000)
+        local okL, light = pcall(Avatar.lightFromAbove, mirror, x + toX / n * 70 * size, y + toY / n * 70 * size, loc.Z + 150 * size, 420 * size, 6000)
+        if okL then mirror.light = light end
         -- at the barber's (a dim room, and the face is what is looked at) a lamp in front of
         -- the figure at the height of the face, there while the screen is open
         if Look.page == "barber" then

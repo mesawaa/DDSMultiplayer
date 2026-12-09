@@ -79,8 +79,11 @@ Experimental.FEATURES = {
     -- cardboard boxes (the APARTMENT MANAGER's MOVE ITEMS, unpacked in furniture mode)
     { key = "BoxedFurniture", group = "HIDEOUTS", name = "Furniture in the backpack", live = true },
     -- coop/locate.lua: icons on the screen at the real place of things in the walled city
-    { key = "KowloonLocator", group = "KOWLOON", name = "Kowloon places marked on the screen",
-        desc = "Market stalls, rented rooms, dead drops, clients and dealers, with the floors up or down and the distance.", live = true },
+    { key = "KowloonLocator", page = "tweaks", group = "KOWLOON", name = "Kowloon markers",
+        desc = "Kowloon stalls, rented rooms, dead drops, clients and dealers on the screen, with the floors up or down and the distance. The L key goes through: clients, dealers, dead drops and players, all, all and the nearest poker, dice, blackjack and slot rooms. Long press: off.", live = true },
+    -- coop/areasound.lua: each player's own
+    { key = "AreaSounds", page = "tweaks", group = "KOWLOON", name = "Kowloon and Bends sounds",
+        desc = "The people, rooms and streets of the two areas are heard besides their music.", live = true },
 }
 
 Experimental.NONE = { experimental = "No experimental features in this version.", tweaks = "No tweaks in this version." }

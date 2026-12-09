@@ -16,13 +16,13 @@ compiled code, the Steam bridge DLL and the DLL of the optional music addon.
 | File in the archive | What it is | Source |
 |---|---|---|
 | `ue4ss/Mods/DDSMultiplayer/Scripts/**.lua` | The mod. Plain Lua, run by UE4SS. | `mod/Scripts/` here |
-| `ue4ss/Mods/DDSMultiplayer/assets/**.png` | Pictures the mod loads (scratch tickets, slot machines). | `mod/assets/` here |
+| `ue4ss/Mods/DDSMultiplayer/assets/**` | Pictures the mod loads (scratch tickets, slot machines), The Bends' layout and sound spots (`assets/bends/*.json`). | `mod/assets/` here |
 | `ue4ss/Mods/DDSMultiplayer/bin/ddsmp_steam.dll` | Steam bridge: lobbies and messages between players. | `steam-bridge/` here |
 | `ue4ss/Mods/DDSMultiplayer/bin/ddsmp_audio.dll` | Music addon: plays the mp3 and wav files of the mod's `Music` folder. | `audio-addon/` here |
 | `ue4ss/Mods/DDSMultiplayer/Scripts/coop/music.lua`, `ue4ss/Mods/DDSMultiplayer/Music/README.txt` | The music addon's script and the text of its folder. | `mod/Scripts/coop/music.lua`, `mod/Music/` here |
 | `dwmapi.dll`, `ue4ss/UE4SS.dll` | UE4SS v3.0.1 (experimental), the script loader the mod runs on. Not part of this project. | https://github.com/UE4SS-RE/RE-UE4SS |
 | `ue4ss/UE4SS-settings.ini`, `ue4ss/Mods/mods.txt` and UE4SS's own stock mods | UE4SS's configuration and bundled Lua mods. | UE4SS |
-| `ue4ss/Mods/DDSScout/**`, `ue4ss/Mods/KowloonCity/**` (test builds) | The Bends' layout and the tool that places it; the Kowloon city addon. Plain Lua and data. | `addons/` here |
+| `ue4ss/Mods/KowloonCity/**` (test builds) | The Kowloon city addon. Plain Lua and data. | `addons/KowloonCity/` here |
 | `Install.bat`, `Install.ps1`, `DDSMultiplayer-INSTALL.txt` | Optional installer: finds the game folder and copies the files into it. Plain text. | `installer/` here |
 
 Nothing else is compiled. There is no executable, and the mod downloads nothing.
@@ -113,12 +113,12 @@ To remove the mod, delete `dwmapi.dll` and the `ue4ss` folder from that director
 
 ```
 mod/Scripts/       the mod (Lua): core.lua, net.lua, ui.lua, coop/*.lua ...
-mod/assets/        pictures the mod loads (scratch tickets, slot machines)
+mod/assets/        pictures the mod loads, The Bends' layout and sound spots
 mod/Music/         README.txt of the folder for the player's own songs
 steam-bridge/      the bridge (Rust): Cargo.toml, Cargo.lock, src/lib.rs
 audio-addon/       the music addon's DLL (Rust): Cargo.toml, Cargo.lock, src/lib.rs, src/audio.rs
 installer/         Install.bat, Install.ps1, INSTALL.txt, MusicAddon-INSTALL.txt
-addons/DDSScout/   the layout tool that puts The Bends into the world in the test builds (play-only there)
+addons/DDSScout/   the layout tool The Bends were built with (test builds up to v0.20.1-test7; not shipped since)
 addons/KowloonCity/ the Kowloon city addon of the test builds: its script and the generated city files
 ```
 

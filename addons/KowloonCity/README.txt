@@ -142,5 +142,6 @@ against its south face (the last 19 m or so stand in the slope); a tree of the m
 Files: Scripts/main.lua (the loader), city.kw (the city, 402,000 pieces, its doors and graffiti, the wall, the
 street and the park), city.walk (where people may walk and the places people have in rooms), city.zone (the
 areas: the city's box and its three shares, where clients wait, the rooms to rent), city.loot (where something
-may lie), state.txt and other .txt files (written while the game runs, for and by the co-op mod),
+may lie), city.tags (graffiti put up with DDS Scout's graffiti mode, one per line:
+x y z yaw half-width half-height material picture pitch roll turn; later lines lie on top), state.txt and other .txt files (written while the game runs, for and by the co-op mod),
 enabled.txt (remove it to switch the mod off).

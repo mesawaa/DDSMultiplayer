@@ -129,4 +129,12 @@ function json.decode(s)
     return value
 end
 
+-- The same for the mod's own files (no size limit: they are not from the network).
+function json.decodeOwn(s)
+    if type(s) ~= "string" then return nil, "bad input" end
+    local ok, value = pcall(decodeValue, s, 1)
+    if not ok then return nil, value end
+    return value
+end
+
 return json

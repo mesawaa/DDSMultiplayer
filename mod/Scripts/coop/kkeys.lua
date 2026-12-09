@@ -141,6 +141,8 @@ local function hideOf(r)
         name = string.format("%s Kowloon room, floor %d", KKeys.AREAS[r.area], r.level + 1),
         text = string.format("A %s room in %s Kowloon, yours with its key.", KKeys.SIZES[r.size], KKeys.AREAS[r.area]),
         picture = PICTURE[r.size],
+        -- (a claimed room adds nothing to its area)
+        boosts = { respect = 0, respectPerc = 0, respectDrop = 0, exp = 0, saleSpeed = 0, clients = 0, dealers = 0 },
     }
 end
 
@@ -177,20 +179,33 @@ local function build()
         id = tonumber(id)
         local r = id and rooms.byId[id]
         local e = r and built[id]
+        if r and e and valid(e.actor) and e.actor.areaForever == true then
+            -- (a save made before the rooms were plain rented ones brings "forever" back)
+            pcall(function()
+                e.actor.areaForever = false
+                local box = e.actor.Overlap
+                box:SetCollisionEnabled(0)
+                Core.after(0.3, function()
+                    if live() and valid(e.actor) then pcall(function() e.actor.Overlap:SetCollisionEnabled(1) end) end
+                end)
+            end)
+            log("Kowloon keys: room %d is a plain rented hideout again", id)
+        end
         if r and not (e and valid(e.actor)) then
             local ok, why = pcall(function()
                 e = Kowloon.addRoom(r, hideOf(r))
                 if not e then return end
                 built[id] = e
-                -- (owned for good; coop/bends.lua then gives it its row and what the save holds of it)
+                -- (rented, which with no price is owned for good; coop/bends.lua then gives it its row and what
+                -- the save holds of it. Never the game's "forever": such an area has no furniture mode.)
                 e.actor.areaRented = true
-                pcall(function() e.actor.areaForever = true end)
+                pcall(function() e.actor.areaForever = false end)
                 KKeys.stats.built = KKeys.stats.built + 1
                 log("Kowloon keys: room %d is a hideout (%s)", id, e.h.name)
                 Core.after(9, function()
                     if not live() or not valid(e.actor) then return end
                     pcall(function() e.actor.areaRented = true end)
-                    pcall(function() e.actor.areaForever = true end)
+                    pcall(function() e.actor.areaForever = false end)
                     pcall(function() e.actor:unlockAppartment() end)
                     pcall(function() local am = Core.find("appartmentManager_C") if valid(am) then am:refreshAppartments() end end)
                     -- (whoever stands in the room came in before it was anybody's: the room's box is

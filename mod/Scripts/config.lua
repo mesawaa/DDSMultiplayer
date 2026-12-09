@@ -29,6 +29,9 @@ return {
     -- With Delivery list on (MOD OPTIONS, TWEAKS): goes through the lists at the left of the
     -- screen (all tasks, deliveries by drug, deliveries by area). "NONE" switches the key off.
     DeliveryListKey = "O",
+    -- In Kowloon (Kowloon markers on, MOD OPTIONS, TWEAKS): the next set of markers on the
+    -- screen; held, the markers go away. "NONE" switches the key off.
+    KowloonMarkersKey = "L",
     -- Show the other players on the map and the compass.
     ShowPlayersOnMap = true,
 
@@ -199,5 +202,16 @@ return {
     -- here (Name = true) or on the EXPERIMENTAL page of MOD OPTIONS, which lists them.
     -- The switches of the TWEAKS page are kept here too.
     Experimental = {
+        NoOfferHints = true,
+        ClientMarks = true,
+        AutoMark = true,
+        NoRespectHints = true,
+        UseWithF = true,
+        PlayerStacking = true,
+        Watches = true,
+        DeliveryList = true,
+        DanceFloor = true,
+        BoxedFurniture = true,
+        KowloonLocator = true,
     },
 }

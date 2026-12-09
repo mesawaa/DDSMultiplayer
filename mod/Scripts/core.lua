@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.20.1-test7"
+Core.VERSION = "0.20.1-test10"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -52,10 +52,12 @@ end
 -- The two expansions, each with a switch of its own in config.lua (Bends, Kowloon): on unless
 -- it says false. Who comes to this version with settings of their own already (a settings.lua
 -- that says nothing of them) starts with both off, and switches them on in MOD OPTIONS.
--- What is in the world is other mods' doing: the Scout puts the Bends' layout in unless
--- off.txt is in its folder, the Kowloon addon its city unless out.txt is in its own. Those
--- two files are kept as the switches say. `host`: the host's switches, for a guest in the
--- host's world (nil: this game's own count again).
+-- The Bends are this mod's own (coop/layout.lua). Kowloon is an addon of its own, which puts
+-- its city in unless out.txt is in its folder; that file is kept as the switch says.
+-- Earlier versions shipped DDS Scout to show the Bends: a Scout installed that way (play.txt
+-- in its folder) is told to show nothing, with off.txt. A Scout used as the dev tool is left
+-- as it is. `host`: the host's switches, for a guest in the host's world (nil: this game's
+-- own count again).
 Core.EXPANSIONS = { "Bends", "Kowloon" }
 if next(Core.kept) ~= nil then
     for _, key in ipairs(Core.EXPANSIONS) do
@@ -80,9 +82,8 @@ function Core.applyExpansions(host)
         if f then f:write(text) f:close() end
     end
     local scout, city = Core.MOD_DIR .. "/../DDSScout", Core.MOD_DIR .. "/../KowloonCity"
-    if there(scout) then
-        if Core.expansion("Bends") then os.remove(scout .. "/off.txt")
-        elseif not exists(scout .. "/off.txt") then put(scout .. "/off.txt", "The Bends are switched off in the co-op mod's options.\n") end
+    if there(scout) and exists(scout .. "/play.txt") and not exists(scout .. "/off.txt") then
+        put(scout .. "/off.txt", "The co-op mod shows the Bends itself now.\n")
     end
     if there(city) then
         local on = Core.expansion("Kowloon")
@@ -499,7 +500,7 @@ end
 -- Experimental table of config.lua). The features are listed in coop/experimental.lua.
 -- Without a word in config.lua a feature is off, the ones of SWITCH_ON are on. ALWAYS: what
 -- has left the list and is part of the mod now (a word left in config.lua does nothing).
-Core.SWITCH_ON = { DeliveryList = true, ClientMarks = true, AutoMark = true, DanceFloor = true }
+Core.SWITCH_ON = { DeliveryList = true, ClientMarks = true, AutoMark = true, DanceFloor = true, KowloonLocator = true, AreaSounds = true }
 Core.ALWAYS = { UseWithF = true, PlayerStacking = true }
 function Core.switchDefault(feature) return Core.SWITCH_ON[feature] == true end
 function Core.experimental(feature)

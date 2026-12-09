@@ -1041,7 +1041,9 @@ end
 
 local function dress(pl, o, npc)
     local names = man(npc) and MEN or WOMEN
-    local name = names[(pl.key * 7) % #names + 1]
+    -- the step shares no factor with the list's length, so every name gets used (7 with 28 men gave only 4)
+    local step = names == MEN and 11 or 7
+    local name = names[(pl.key * step) % #names + 1]
     pcall(function() npc.characterName = FText(name) end)
     pcall(function() npc.characterSurname = FText("") end)
     pcall(function() npc.characterFullName = FText(name) end)
@@ -2013,6 +2015,11 @@ end)
 function KShop.open() return open end
 function KShop.places() return places end
 function KShop.place(key) return byKey[key] end
+-- The keeper standing at a place now (from the world's own list of the living), or nil.
+function KShop.keeperOf(key)
+    local pl = byKey[key]
+    return pl and keeperAt(pl, people()) or nil
+end
 function KShop.pool() return pool end
 function KShop.adopt(pl) byKey[pl.key] = pl end
 KShop.cash, KShop.pay, KShop.say = cash, pay, say

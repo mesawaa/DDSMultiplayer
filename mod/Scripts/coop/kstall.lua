@@ -1,8 +1,8 @@
 -- Market stalls in the Kowloon city: a corner of a store where the store's keeper sells the
 -- player's product for them.
 --
---   * A stall is bought from the keeper of a den, for KStall.PRICE: one for each area of the
---     city. It is set up in the nearest store of that area that sells plain goods (the two
+--   * A stall is bought from the keeper of a den, for KStall.PRICE: every player can have one in
+--     each area of the city (three). It is set up in the nearest store of that area that sells plain goods (the two
 --     fixed shops and the trades with a screen of their own are left out). The store goes on
 --     with its own trade.
 --   * A small safe then stands in that store (the game's small safe as a plain container, made smaller): on
@@ -17,13 +17,16 @@
 --     is on sale in Shady at all.
 --   * The money is kept by the keeper and asked for in their talk ("My money"). When a drug
 --     has sold out every player is told.
---   * The stall is on the map with the game's hideout icon, and in Shady Comm under MARKET
+--   * The stall is on the map with the game's hideout icon, and in Shady Comm under KOWLOON
 --     STALLS (the second half of this file).
 --
--- A stall is a fact of the world and belongs to everybody in it: the host keeps it
--- (Guests.worldData) and sells; a guest's game is told of every change, and tells the host
--- what its player put into the safe or took out of it. The safe itself is in no save: every
--- game makes its own while its player is near, and fills it with what the stall holds.
+-- A stall belongs to the player who bought it (one per player in each area, and only they are told
+-- when a drug sells out), but in co-op every player sees every stall (in Shady, on the map), fills
+-- and empties its safe and takes its money. The host keeps every
+-- player's (Guests.worldData) and sells; a guest's game is told of every change (of all stalls:
+-- a store has one stall at most), and tells the host what its player put into the safe or took
+-- out of it. The safe itself is in no save: the owner's game makes it while its player is near,
+-- and fills it with what the stall holds.
 
 local Core = require("core")
 local Net = require("net")
@@ -44,7 +47,7 @@ local KStall = { stats = { sold = 0, paid = 0, made = 0 } }
 
 KStall.PRICE = 1200
 KStall.CAP = 100                 -- grams the safe holds
-KStall.SHARE = 0.8               -- of the price, to the player
+KStall.SHARE = 0.6               -- of the price, to the player (the keeper keeps the rest)
 KStall.RATE = 6                  -- grams a game hour, at a fair price and a clean bag
 KStall.CHUNK = { 1, 4 }          -- grams sold at a time
 KStall.HOLD = 6                  -- seconds nothing is sold after somebody was at the safe
@@ -99,7 +102,8 @@ function KStall.zoneName(id) return (zoneRow(id) or {}).name or "Kowloon" end
 
 ---------------------------------------------------------------- the stalls of this world
 
--- zone id -> { k (the store), d (the den it was bought at), x, y, z, lv (of the store's keeper),
+-- stall id (the area's zone id for the host's, "ZONE@<player id>" for a guest's) -> { zn (the area), ow
+--   (the owner: "h" the host of this world, else the guest's player id), k (the store), d (the den it was bought at), x, y, z, lv (of the store's keeper),
 --   sx, sy, sz, syaw (the safe, once a game has found its place), nm (the keeper's name, once
 --   seen), rows = { { n, g, q, m } } (bags: item, grams of one, how many, mix), cash,
 --   acc = { [item] = grams due }, made = { [item] = dollars since it was last sold out },
@@ -116,6 +120,20 @@ local function stalls()
     return s or {}
 end
 KStall.stalls = stalls
+
+-- Who owns a stall, and which area it is in (stalls from before owners were kept are the host's).
+local function me() if guest() then return tostring(Net.S.me or "?") end return "h" end
+local function idFor(zone, owner) return owner == "h" and zone or (zone .. "@" .. tostring(owner)) end
+local function ownerOf(id, s) return (s and s.ow) or tostring(id):match("@(.+)$") or "h" end
+local function areaOf(id, s) return (s and s.zn) or tostring(id):match("^[^@]+") end
+local function mine(id, s) return s ~= nil and ownerOf(id, s) == me() end
+KStall.areaOf, KStall.ownerOf = areaOf, ownerOf
+-- This player's stalls: id -> stall.
+function KStall.mine()
+    local out = {}
+    for id, s in pairs(stalls()) do if mine(id, s) then out[id] = s end end
+    return out
+end
 
 local function stallOfStore(key)
     for zone, s in pairs(stalls()) do
@@ -142,6 +160,68 @@ local function long(m)
     return m
 end
 
+-- The keeper's look, for their face in Shady: the parts of the game's character who keeps the store, read
+-- once the owner has been near ({ { m, t, h } } as Avatar.buildCopy takes them). Paths under the
+-- character parts' folder are kept short ("~").
+local PARTS_ROOT = "/Game/CitizenNPC/CharacterParts/"
+local function pathOf(obj)
+    local full = tostring(obj:GetFullName()):match("^%S+%s+(%S+)$")
+    if not full or full:find(":", 1, true) then return nil end
+    local pkg = full:match("^([^.]+)")
+    if pkg:sub(1, #PARTS_ROOT) == PARTS_ROOT then return "~" .. pkg:sub(#PARTS_ROOT + 1) end
+    return pkg
+end
+local function fullPath(short)
+    if type(short) ~= "string" or short == "" then return nil end
+    local pkg = short:sub(1, 1) == "~" and (PARTS_ROOT .. short:sub(2)) or short
+    return pkg .. "." .. (pkg:match("[^/]+$") or "")
+end
+local function readFace(npc)
+    local list, seen = {}, {}
+    local function one(c)
+        if not valid(c) or seen[c:GetAddress()] then return end
+        seen[c:GetAddress()] = true
+        local m = c.SkeletalMesh
+        if not valid(m) then return end
+        local part = { m = pathOf(m), t = {} }
+        if not part.m then return end
+        for i = 0, c:GetNumMaterials() - 1 do
+            local mt, path = c:GetMaterial(i), nil
+            if valid(mt) then
+                path = pathOf(mt)
+                -- (a material made in the world: the one it was made from)
+                if not path then pcall(function() if valid(mt.Parent) then path = pathOf(mt.Parent) end end) end
+            end
+            part.t[i + 1] = path or ""
+        end
+        if not c:IsVisible() then part.h = true end
+        list[#list + 1] = part
+    end
+    -- (the body first: the others take their pose from it)
+    pcall(one, npc.Mesh)
+    local comps = npc:GetComponentsByClass(StaticFindObject("/Script/Engine.SkeletalMeshComponent"))
+    for _, e in ipairs(type(comps) == "table" and comps or {}) do
+        local c = e
+        if type(e) == "userdata" and e.IsValid == nil and e.get then c = e:get() end
+        pcall(one, c)
+    end
+    return #list > 0 and list or nil
+end
+function KStall.faceOfWire(f)
+    if type(f) ~= "table" or #f == 0 or #f > 12 then return nil end
+    local out = {}
+    for i, p in ipairs(f) do
+        if type(p) ~= "table" or type(p.m) ~= "string" or #p.m > 200 then return nil end
+        local t = {}
+        for j, mt in ipairs(type(p.t) == "table" and p.t or {}) do
+            if j > 16 then break end
+            t[j] = (type(mt) == "string" and #mt <= 200) and mt or ""
+        end
+        out[i] = { m = p.m, t = t, h = p.h == true or nil }
+    end
+    return out
+end
+
 local function wireRows(rows)
     local out = {}
     for i, r in ipairs(rows or {}) do out[i] = { r.n, r.g, r.q, short(r.m) } end
@@ -158,12 +238,13 @@ local function rowsOfWire(list)
 end
 
 local function wire(s)
-    return { k = s.k, d = s.d, x = s.x, y = s.y, z = s.z, lv = s.lv, sx = s.sx, sy = s.sy, sz = s.sz, syaw = s.syaw, nm = s.nm,
+    return { zn = s.zn, ow = s.ow, fc = s.fc, k = s.k, d = s.d, x = s.x, y = s.y, z = s.z, lv = s.lv, sx = s.sx, sy = s.sy, sz = s.sz, syaw = s.syaw, nm = s.nm,
         rows = wireRows(s.rows), cash = s.cash or 0, log = s.log or {}, pr = s.pr }
 end
 local function ofWire(w)
     if type(w) ~= "table" or not tonumber(w.k) then return nil end
-    return { k = tonumber(w.k), d = tonumber(w.d), x = tonumber(w.x) or 0, y = tonumber(w.y) or 0, z = tonumber(w.z) or 0, lv = tonumber(w.lv) or 0,
+    return { zn = type(w.zn) == "string" and w.zn or nil, ow = type(w.ow) == "string" and w.ow or nil, fc = KStall.faceOfWire(w.fc),
+        k = tonumber(w.k), d = tonumber(w.d), x = tonumber(w.x) or 0, y = tonumber(w.y) or 0, z = tonumber(w.z) or 0, lv = tonumber(w.lv) or 0,
         sx = tonumber(w.sx), sy = tonumber(w.sy), sz = tonumber(w.sz), syaw = tonumber(w.syaw), nm = type(w.nm) == "string" and w.nm or nil,
         rows = rowsOfWire(w.rows), cash = tonumber(w.cash) or 0, log = type(w.log) == "table" and w.log or {},
         pr = type(w.pr) == "table" and w.pr or nil }
@@ -186,6 +267,25 @@ local function drugId(s)
     if s:sub(1, 5) ~= "DRUG-" then s = "DRUG-" .. s end
     return s
 end
+
+-- The drug a bag is sold as: its own item, or for a cut bag (the game's ITEM-DRUG-MIX, whose
+-- drugs are named only in its mix) the drug with the largest share of it. Nil: no drug.
+local function drugOf(r)
+    if DRUGS[r.n] then return r.n end
+    local m = tostring(r.m or "")
+    local names, parts = m:match("MixContents[^=]*=%((.-)%)"), m:match("MixProportions[^=]*=%((.-)%)")
+    if not names or not parts then return nil end
+    local shares = {}
+    for p in parts:gmatch("[^,]+") do shares[#shares + 1] = tonumber(p) or 0 end
+    local best, top, i = nil, 0, 0
+    for n in names:gmatch("[^,]+") do
+        i = i + 1
+        n = plain(n)
+        if DRUGS[n] and (shares[i] or 0) > top then best, top = n, shares[i] end
+    end
+    return best
+end
+KStall.drugOf = drugOf
 
 -- What Shady has for every drug in this game: { [item] = { price, expected, on } }, and the two
 -- numbers the game's clients judge a price by.
@@ -240,21 +340,24 @@ function KStall.view(zone)
     local P = (guest() and s.pr) and nil or shadyPrices()
     local by, order = {}, {}
     for _, r in ipairs(s.rows or {}) do
-        local e = by[r.n]
-        if not e then
-            e = { id = r.n, name = DRUGS[r.n] or r.n, grams = 0, pureSum = 0 }
-            by[r.n] = e
-            order[#order + 1] = e
+        local id = drugOf(r)
+        if id then
+            local e = by[id]
+            if not e then
+                e = { id = id, name = DRUGS[id] or id, grams = 0, pureSum = 0 }
+                by[id] = e
+                order[#order + 1] = e
+            end
+            local g = r.g * r.q
+            e.grams = e.grams + g
+            e.pureSum = e.pureSum + g * KShop.pureOf(r.m, id)
         end
-        local g = r.g * r.q
-        e.grams = e.grams + g
-        e.pureSum = e.pureSum + g * KShop.pureOf(r.m, r.n)
     end
     for _, e in ipairs(order) do
         e.pure = e.grams > 0 and e.pureSum / e.grams or 1
         if P then
             e.price = P[e.id] and P[e.id].price or 0
-            e.pace = pace(zone, e.id, e.pure, P)
+            e.pace = pace(areaOf(zone, s), e.id, e.pure, P)
         else
             local sent = s.pr[e.id]
             e.price, e.pace = sent and tonumber(sent[1]) or 0, sent and tonumber(sent[2]) or 0
@@ -287,11 +390,15 @@ local function send(zone, target)
     Net.send("kst", { z = zone, s = w }, target)
 end
 
-local function toastAll(zone, text)
+local function toastOwner(zone, text)
     local s = stalls()[zone]
-    local who = s and s.nm or "Market stall"
-    Hud.toast(who .. ": " .. text, 7)
-    if World.role == "host" then Net.send("kstm", { z = zone, m = text }) end
+    local who = s and s.nm or "Kowloon stall"
+    local owner = ownerOf(zone, s)
+    if owner == "h" then
+        Hud.toast(who .. ": " .. text, 7)
+    elseif World.role == "host" then
+        Net.send("kstm", { z = zone, m = text }, owner)
+    end
 end
 
 ---------------------------------------------------------------- bags: reading and filling an inventory
@@ -468,7 +575,8 @@ local function apply(zone, adds, takes)
             if not merged then s.rows[#s.rows + 1] = { n = a.n, g = a.g, q = fits, m = a.m } end
             total = total + fits * a.g
             -- (a drug that is stocked again starts a new count of what it has made)
-            if s.made then s.made[a.n] = s.made[a.n] or 0 end
+            local d = drugOf(a)
+            if s.made and d then s.made[d] = s.made[d] or 0 end
         end
         if fits < a.q then back[#back + 1] = { n = a.n, g = a.g, q = a.q - fits, m = a.m } end
     end
@@ -481,8 +589,8 @@ end
 local function sell(s, id, grams, price)
     local best, bestPure = nil, -1
     for i, r in ipairs(s.rows) do
-        if r.n == id then
-            local p = KShop.pureOf(r.m, r.n)
+        if drugOf(r) == id then
+            local p = KShop.pureOf(r.m, id)
             if p > bestPure then best, bestPure = i, p end
         end
     end
@@ -521,10 +629,11 @@ local function runSales()
             -- the drugs in the safe that go at all, each by its purest bag
             local kinds, n = {}, 0
             for _, r in ipairs(s.rows) do
-                local f = pace(zone, r.n, KShop.pureOf(r.m, r.n), P)
-                if f > 0 and (not kinds[r.n] or f > kinds[r.n]) then
-                    if not kinds[r.n] then n = n + 1 end
-                    kinds[r.n] = f
+                local d = drugOf(r)
+                local f = d and pace(areaOf(zone, s), d, KShop.pureOf(r.m, d), P) or 0
+                if f > 0 and (not kinds[d] or f > kinds[d]) then
+                    if not kinds[d] then n = n + 1 end
+                    kinds[d] = f
                 end
             end
             s.acc = s.acc or {}
@@ -542,13 +651,13 @@ local function runSales()
                     any = true
                 end
                 local leftOf = 0
-                for _, r in ipairs(s.rows) do if r.n == id then leftOf = leftOf + r.g * r.q end end
+                for _, r in ipairs(s.rows) do if drugOf(r) == id then leftOf = leftOf + r.g * r.q end end
                 if leftOf <= 0 then
                     s.acc[id] = nil
                     local text = string.format("%s sold out. $%d is waiting for you.", DRUGS[id] or id, math.floor(s.cash or 0))
                     note(s, text)
                     if s.made then s.made[id] = nil end
-                    toastAll(zone, text)
+                    toastOwner(zone, text)
                     any = true
                 end
             end
@@ -588,40 +697,47 @@ KStall.pickStore = pickStore
 local function create(zone, rec)
     local all = stalls()
     if all[zone] then return false end
-    all[zone] = { k = rec.k, d = rec.d, x = rec.x, y = rec.y, z = rec.z, lv = rec.lv, rows = {}, cash = 0, log = {}, acc = {}, made = {},
+    -- (a store has one stall at most)
+    for _, o in pairs(all) do if o.k == rec.k then return false end end
+    all[zone] = { zn = rec.zn, ow = rec.ow, k = rec.k, d = rec.d, x = rec.x, y = rec.y, z = rec.z, lv = rec.lv, rows = {}, cash = 0, log = {}, acc = {}, made = {},
         at = gameMinutes() }
     KStall.stats.paid = KStall.stats.paid + 1
-    log("Market stalls: a stall in %s, at store %d (bought at den %d)", zone, rec.k, rec.d or 0)
+    log("Market stalls: a stall %s, at store %d (bought at den %d)", zone, rec.k, rec.d or 0)
     touch(zone)
     return true
 end
 
-local FLOORS = { "the ground floor", "the first floor", "the second floor", "the third floor", "the fourth floor", "the fifth floor",
-    "the sixth floor", "the seventh floor", "the eighth floor", "the ninth floor" }
-local function floorName(level) return FLOORS[(level or 0) + 1] or ("floor " .. tostring(level)) end
+-- loose words for how high a shop is (the map shows the exact place)
+local function floorName(level)
+    level = level or 0
+    if level <= 2 then return "near the bottom floor" end
+    if level <= 6 then return "a few floors up" end
+    return "high up"
+end
 
-local pendingBuy = nil       -- a guest's purchase the host has not confirmed: { zone, at }
+local pendingBuy = nil       -- a guest's purchase the host has not confirmed: { zone (the area), at }
 
 local function buy(player, den)
     local zone = zoneOf(den)
     if not zone then return "Not from here." end
-    if stalls()[zone] or pendingBuy then return "That one is gone." end
+    if stalls()[idFor(zone, me())] or pendingBuy then return "You have one here already." end
     local store = pickStore(den, zone)
     if not store then return "Nobody has room for you. Not this week." end
     if KShop.cash(player) < KStall.PRICE then return string.format("$%d. Come back when you have it.", KStall.PRICE) end
     pcall(function() player:chargeMoney(KStall.PRICE, false) end)
-    local rec = { k = store.key, d = den.key, x = store.x, y = store.y, z = store.z, lv = store.level }
+    local rec = { zn = zone, ow = me(), k = store.key, d = den.key, x = store.x, y = store.y, z = store.z, lv = store.level }
     if guest() then
         pendingBuy = { zone = zone, at = os.clock() }
         Net.send("kstn", { z = zone, r = rec }, hostId())
     else
-        create(zone, rec)
+        create(idFor(zone, "h"), rec)
     end
-    return string.format("Done. The shop on %s. It is on your map.", floorName(store.level))
+    return string.format("Done. The shop is %s. It is on your map.", floorName(store.level))
 end
 
 local function collect(player, store)
     local zone, s = stallOfStore(store.key)
+    if not s then return "Nothing for you." end
     local amount = s and math.floor(s.cash or 0) or 0
     if amount <= 0 then return "Nothing yet." end
     if guest() then
@@ -629,7 +745,7 @@ local function collect(player, store)
     else
         s.cash = math.max(0, math.floor(((s.cash or 0) - amount) * 100 + 0.5) / 100)
         touch(zone)
-        KShop.pay(player, amount, "Market stall")
+        KShop.pay(player, amount, "Kowloon stall")
     end
     return string.format("$%d. Count it.", amount)
 end
@@ -638,22 +754,24 @@ Net.on("kstn", function(sender, data)
     if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
     local zone, r = data.z, data.r
     if type(zone) ~= "string" or not zoneRow(zone) or type(r) ~= "table" or not tonumber(r.k) then return end
-    local rec = { k = math.floor(tonumber(r.k)), d = tonumber(r.d), x = tonumber(r.x) or 0, y = tonumber(r.y) or 0, z = tonumber(r.z) or 0,
-        lv = tonumber(r.lv) or 0 }
-    if not create(zone, rec) then Net.send("kstx", { z = zone }, sender) end
+    local owner = tostring(sender)
+    local rec = { zn = zone, ow = owner, k = math.floor(tonumber(r.k)), d = tonumber(r.d), x = tonumber(r.x) or 0, y = tonumber(r.y) or 0,
+        z = tonumber(r.z) or 0, lv = tonumber(r.lv) or 0 }
+    if not create(idFor(zone, owner), rec) then Net.send("kstx", { z = zone }, sender) end
 end)
 Net.on("kstx", function(sender, data)
     if not live() or not guest() or sender ~= hostId() then return end
     if pendingBuy and pendingBuy.zone == data.z then
         pendingBuy = nil
         local player = World.player()
-        if player then KShop.pay(player, KStall.PRICE, "Market stall") end
+        if player then KShop.pay(player, KStall.PRICE, "Kowloon stall") end
     end
 end)
 Net.on("kstc", function(sender, data)
     if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
     local s = stalls()[data.z]
-    local amount = s and math.floor(s.cash or 0) or 0
+    if not s then return end
+    local amount = math.floor(s.cash or 0)
     if amount <= 0 then return end
     s.cash = math.max(0, math.floor((s.cash - amount) * 100 + 0.5) / 100)
     touch(data.z)
@@ -662,36 +780,31 @@ end)
 Net.on("kstp", function(sender, data)
     if not live() or not guest() or sender ~= hostId() then return end
     local amount, player = math.floor(tonumber(data.a) or 0), World.player()
-    if amount > 0 and amount < 1000000 and player then KShop.pay(player, amount, "Market stall") end
+    if amount > 0 and amount < 1000000 and player then KShop.pay(player, amount, "Kowloon stall") end
 end)
 Net.on("kstm", function(sender, data)
     if not live() or not guest() or sender ~= hostId() or type(data.m) ~= "string" then return end
     local s = guestView[data.z]
-    Hud.toast((s and s.nm or "Market stall") .. ": " .. data.m, 7)
+    Hud.toast((s and s.nm or "Kowloon stall") .. ": " .. data.m, 7)
 end)
 
 ---------------------------------------------------------------- the keepers' talk
-
-local function floorOfStall(zone)
-    local s = stalls()[zone]
-    return s and floorName(s.lv) or ""
-end
 
 KShop.talkExt[#KShop.talkExt + 1] = function(pl, offer, answers, add, lines, info)
     if not live() or not active() or #answers > 2 then return end
     local blank = KShop.blank
     if pl.use == "den" then
         local zone = zoneOf(pl)
-        if not zone or stalls()[zone] or pendingBuy or not pickStore(pl, zone) then return end
-        local ask = add({ string.format("A corner of a shop, with a safe. $%d. What you leave in the safe gets sold at your price. The shop keeps a fifth.",
-            KStall.PRICE) })
+        if not zone or stalls()[idFor(zone, me())] or pendingBuy or not pickStore(pl, zone) then return end
+        local ask = add({ string.format("A corner of a shop, with a safe. $%d. What you leave in the safe gets sold at your price. The shop takes %d percent.",
+            KStall.PRICE, math.floor((1 - KStall.SHARE) * 100 + 0.5)) })
         local done = add({ blank(4), { "Right", to = 1 } })
         lines[ask + 1][2], lines[ask + 1][3] = { "Deal", to = done, act = true }, { "No", to = 1 }
         info.acts[blank(4)] = "stallbuy"
         answers[#answers + 1] = { "I want to sell in here", to = ask }
         return
     end
-    local _, s = stallOfStore(pl.key)
+    local id, s = stallOfStore(pl.key)
     if s and math.floor(s.cash or 0) > 0 then
         local paid = add({ blank(5), { "Thanks", to = 1 } })
         info.acts[blank(5)] = "stallcash"
@@ -702,9 +815,9 @@ KShop.stampExt[#KShop.stampExt + 1] = function(pl)
     if not live() or not active() then return "" end
     if pl.use == "den" then
         local zone = zoneOf(pl)
-        return (zone and (stalls()[zone] or pendingBuy)) and "s" or "n"
+        return (zone and (stalls()[idFor(zone, me())] or pendingBuy)) and "s" or "n"
     end
-    local _, s = stallOfStore(pl.key)
+    local id, s = stallOfStore(pl.key)
     return s and (math.floor(s.cash or 0) > 0 and "c" or "e") or ""
 end
 KShop.actExt.stallbuy = function(player, pl) return buy(player, pl) end
@@ -714,6 +827,7 @@ KShop.actExt.stallcash = function(player, pl) return collect(player, pl) end
 
 local boxes = {}             -- zone -> { actor, rows (as the stall had them when it was last filled), sig, address }
 local spotTried = {}         -- zone -> os.clock() of the last look for a place
+local faceTried = {}         -- zone -> os.clock() of the last look at the keeper
 
 local function down(player, x, y, z0, z1)
     local hit = {}
@@ -896,7 +1010,7 @@ local function tendBox(player, zone, s, b)
     if sig == b.sig then return false end
     local keep, back, total = {}, {}, 0
     for _, r in ipairs(now) do
-        if not DRUGS[r.n] then
+        if not drugOf(r) then
             back[#back + 1] = { n = r.n, g = r.g, q = r.q, m = r.m }
         else
             local room = KStall.CAP - total
@@ -942,7 +1056,8 @@ end
 
 Net.on("kstd", function(sender, data)
     if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
-    if not stalls()[data.z] then return end
+    local s = stalls()[data.z]
+    if not s then return end
     local over = apply(data.z, rowsOfWire(data.a), rowsOfWire(data.r))
     if #over > 0 then Net.send("kstb", { z = data.z, b = wireRows(over) }, sender) end
 end)
@@ -961,6 +1076,13 @@ Net.on("ksts", function(sender, data)
     if not s or s.sx or type(p) ~= "table" or not (tonumber(p[1]) and tonumber(p[2]) and tonumber(p[3])) then return end
     s.sx, s.sy, s.sz, s.syaw = tonumber(p[1]), tonumber(p[2]), tonumber(p[3]), tonumber(p[4]) or 0
     touch(data.z)
+end)
+Net.on("kstf", function(sender, data)
+    if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
+    local s = stalls()[data.z]
+    if not s or s.fc then return end
+    s.fc = KStall.faceOfWire(data.f)
+    if s.fc then touch(data.z) end
 end)
 Net.on("kstq", function(sender, data)
     if not live() or World.role ~= "host" or not World.isPeer(sender) then return end
@@ -992,6 +1114,19 @@ local function tendBoxes()
                 else
                     s.nm = o.name
                     touch(zone)
+                end
+            end
+        end
+        -- the keeper's look, for their face in Shady
+        if not s.fc and near(player, s, KStall.NEAR, 700) and os.clock() - (faceTried[zone] or -10) > 3 then
+            faceTried[zone] = os.clock()
+            local npc = KShop.keeperOf(s.k)
+            if npc then
+                local ok, f = pcall(readFace, npc)
+                if ok and f then
+                    s.fc = f
+                    log("Market stalls: the keeper of %s has been seen (%d parts)", zone, #f)
+                    if guest() then Net.send("kstf", { z = zone, f = f }, hostId()) else touch(zone) end
                 end
             end
         end
@@ -1059,12 +1194,62 @@ local function tendMarks()
     end
     for zone, s in pairs(all) do
         if not marks[zone] then
-            local name = s.nm and (s.nm .. "'s stall") or "Market stall"
-            local marker = Hud.mapMarker(name, "Market stall", s.x, s.y, s.z, KStall.MARKER)
+            local name = s.nm and (s.nm .. "'s stall") or "Kowloon stall"
+            local marker = Hud.mapMarker(name, "Kowloon stall", s.x, s.y, s.z, KStall.MARKER)
             if marker then marks[zone] = { marker = marker, name = s.nm or "" } end
         end
     end
 end
+
+-- The map draws a marker of the hideout kind with the game's house: a stall's has the safe (the
+-- picture the locator and Shady show). The game sets the picture in the marker's Setup, after
+-- this hook: it is swapped right after.
+local MAP_MARKER_UI = "/Game/GUI/WorldMap/worldMapUI_Marker.worldMapUI_Marker_C"
+local function isStallMarker(name, tip)
+    return tip == "Kowloon stall" and (name == "Kowloon stall" or name:sub(-8) == "'s stall")
+end
+Core.Hooks.add(MAP_MARKER_UI .. ":Setup", function(ctx, name, kind, pos, tip)
+    if not live() or not active() then return end
+    local n, t = "", ""
+    pcall(function() n = name:get():ToString() end)
+    pcall(function() t = tip:get():ToString() end)
+    if not isStallMarker(n, t) then return end
+    local w = ctx:get()
+    Core.after(0, function()
+        pcall(function()
+            if not valid(w) then return end
+            local tex = KStall.icon()
+            if tex then w.icon:SetBrushFromTexture(tex, false) end
+        end)
+    end)
+end)
+-- (the marker's class is loaded only once the map is first opened, and the hook comes a while
+-- later: until then the open map's stall markers are looked at here)
+local swapped = {}
+Core.every(0.2, function()
+    if not live() then return end
+    local player = World.player()
+    local open = false
+    pcall(function() open = player.mapOpen == true end)
+    if not open or not active() then
+        if next(swapped) then swapped = {} end
+        return
+    end
+    local tex = nil
+    for _, w in ipairs(FindAllOf("worldMapUI_Marker_C") or {}) do
+        pcall(function()
+            local a = w:GetAddress()
+            if swapped[a] or not w:IsInViewport() and not valid(w:GetParent()) then return end
+            local n, t = "", ""
+            pcall(function() n = w.txtMarkerName:GetText():ToString() end)
+            pcall(function() t = w.mainCanvas.ToolTipText:ToString() end)
+            swapped[a] = true
+            if not isStallMarker(n, t) then return end
+            tex = tex or KStall.icon()
+            if tex then w.icon:SetBrushFromTexture(tex, false) end
+        end)
+    end
+end)
 
 ---------------------------------------------------------------- keeping it all going
 
@@ -1073,7 +1258,7 @@ KStall.onChange = {}         -- functions called with a zone whose stall has cha
 Net.on("kst", function(sender, data)
     if not live() or not guest() or sender ~= hostId() or type(data.z) ~= "string" then return end
     local s = ofWire(data.s)
-    if pendingBuy and pendingBuy.zone == data.z then pendingBuy = nil end
+    if pendingBuy and idFor(pendingBuy.zone, me()) == data.z then pendingBuy = nil end
     guestView[data.z] = s
     pcall(refill, data.z)
     for _, fn in ipairs(KStall.onChange) do pcall(fn, data.z) end
@@ -1090,14 +1275,14 @@ local function forget()
         pcall(Hud.forgetMarker, m.marker)
         marks[zone] = nil
     end
-    dirty, hold, spotTried = {}, {}, {}
+    dirty, hold, spotTried, faceTried = {}, {}, {}, {}
 end
 World.listen("start", function() if live() then forget() end end)
 World.listen("stop", function() if live() then forget() end end)
 World.listen("loading", function()
     if not live() then return end
     -- (the level's actors go with it)
-    boxes, marks, spotTried = {}, {}, {}
+    boxes, marks, spotTried, faceTried = {}, {}, {}, {}
 end)
 
 Core.every(0.5, function()
@@ -1125,7 +1310,7 @@ end)
 
 ---------------------------------------------------------------- in Shady Comm
 
--- Under MARKET STALLS in the contacts stands every stall, with the game's hideout icon. A click
+-- Under KOWLOON STALLS in the contacts stands every stall, with the game's hideout icon. A click
 -- on one shows it where a contact's messages are: what is in the safe by drug (grams, how pure,
 -- the price of a gram, the player's cut of what is still to sell), how full the safe is, the
 -- money waiting, and what the keeper has written. Nothing is set there: the prices are the ones
@@ -1139,7 +1324,27 @@ local CONTACT = "/Game/GUI/shadyCommContactWidget.shadyCommContactWidget_C"
 local GROUP = "/Game/GUI/shadyCommContactGroupTitle.shadyCommContactGroupTitle_C"
 local MESSAGE = "/Game/GUI/shadyMessageWidget.shadyMessageWidget_C"
 local ICON = "/Game/GUI/MarkerIcons/markerIconHideout.markerIconHideout"
-local GROUP_NAME = "MARKET STALLS"
+-- The stalls' own icon (assets/kowloon/stall_safe.png, drawn by tools/stall_icon.py): a small safe, white with a
+-- dark outline like the game's marker icons, tinted where it is shown. The hideout's house if it cannot be read.
+local ICON_FILE = Core.MOD_DIR .. "/assets/kowloon/stall_safe.png"
+local iconTex, iconTold = nil, false
+function KStall.icon()
+    if iconTex and valid(iconTex) then return iconTex end
+    local ok, made = pcall(function()
+        local KRL = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+        return KRL:ImportFileAsTexture2D(World.player() or KRL, ICON_FILE)
+    end)
+    if ok and valid(made) then
+        iconTex = made
+        return made
+    end
+    if not iconTold then
+        iconTold = true
+        log("Kowloon stalls: the icon %s could not be read: %s", ICON_FILE, tostring(made))
+    end
+    return Core.asset(ICON)
+end
+local GROUP_NAME = "KOWLOON STALLS"
 local COLLAPSED, NO_HIT, SELF_NO_HIT, VISIBLE = 1, 3, 4, 0
 
 KStall.SHADY = { width = 1460, left = 30, cols = { 20, 350, 160, 160, 220 }, row = 56, gap = 6, bar = 6 }
@@ -1180,16 +1385,44 @@ end
 
 local function stallName(zone)
     local s = stalls()[zone]
-    return (s and s.nm) and (s.nm .. "'s stall") or "Market stall"
+    return (s and s.nm) and (s.nm .. "'s stall") or "Kowloon stall"
 end
 
+-- (a render target is no texture of the kind the setter takes: then it goes into the brush itself)
 local function setPicture(img, tex)
     pcall(function()
         local size = img.Brush.ImageSize
         local w, h = size.X, size.Y
-        img:SetBrushFromTexture(tex, false)
+        local set = pcall(function() img:SetBrushFromTexture(tex, false) end)
+        local now = nil
+        pcall(function() now = img.Brush.ResourceObject end)
+        if not set or not valid(now) or now:GetAddress() ~= tex:GetAddress() then img.Brush.ResourceObject = tex end
         img.Brush.ImageSize = { X = w, Y = h }
     end)
+end
+
+-- The keeper's face, cut round like the players' face pictures in Shady (coop/shady.lua), from the look
+-- read at the store; nil until the owner has been there.
+function KStall.face(id)
+    local s = stalls()[id]
+    if not s or type(s.fc) ~= "table" then return nil end
+    local Thumbs, Tags, Shady = package.loaded["coop.thumbs"], package.loaded["coop.tags"], package.loaded["coop.shady"]
+    if type(Thumbs) ~= "table" or type(Tags) ~= "table" or not Tags.roundPicture or type(Shady) ~= "table" or not Shady.PORTRAIT then return nil end
+    local rt = nil
+    pcall(function()
+        Thumbs.SHOTS.portrait, Thumbs.FEMALE_DROP.portrait = Shady.PORTRAIT, Shady.PORTRAIT.drop
+        local parts, female = {}, false
+        for i, p in ipairs(s.fc) do
+            local t = {}
+            for j, mt in ipairs(p.t or {}) do t[j] = fullPath(mt) or "" end
+            parts[i] = { m = fullPath(p.m), t = t, h = p.h }
+            if tostring(p.m):find("SK_fe_", 1, true) then female = true end
+        end
+        local key = Shady.FACE_SHOT .. ":kstall" .. tostring(s.k)
+        local e = Thumbs.get("shady:" .. key, { copy = parts, female = female, shot = Shady.FACE_SHOT })
+        if e then rt = Tags.roundPicture(key, e) end
+    end)
+    return valid(rt) and rt or nil
 end
 
 local function addGroup(ui)
@@ -1202,19 +1435,20 @@ local function addGroup(ui)
     if not valid(list) or not valid(lib) or not groupClass or not rowClass then return end
     local zones = {}
     for zone in pairs(all) do zones[#zones + 1] = zone end
-    table.sort(zones, function(a, b) return KStall.zoneName(a) < KStall.zoneName(b) end)
+    table.sort(zones, function(a, b) return KStall.zoneName(areaOf(a, all[a])) < KStall.zoneName(areaOf(b, all[b])) end)
     local made = {}
     local title = lib:Create(ui, groupClass, nil)
     if not valid(title) then return end
     pcall(function() title.txtHeading:SetText(FText(GROUP_NAME)) end)
     made[1] = title
-    local icon = Core.asset(ICON)
+    local icon = KStall.icon()
     for _, zone in ipairs(zones) do
         local row = lib:Create(ui, rowClass, nil)
         if valid(row) then
             pcall(function() row.txtUsername:SetText(FText(stallName(zone))) end)
-            pcall(function() row.txtAreaNam:SetText(FText(KStall.zoneName(zone))) end)
-            if icon then setPicture(row.avatar, icon) end
+            pcall(function() row.txtAreaNam:SetText(FText(KStall.zoneName(areaOf(zone, all[zone])))) end)
+            local pic = KStall.face(zone) or icon
+            if pic then setPicture(row.avatar, pic) end
             for _, name in ipairs({ "txtNewMessages", "unreadMarker", "arrestCover", "blackRibon", "expProgress", "dealerLevelPanel" }) do
                 pcall(function() row[name]:SetVisibility(COLLAPSED) end)
             end
@@ -1368,8 +1602,8 @@ local function renderPane(ui)
     pcall(function() slot:SetPadding({ Left = S.left, Top = 0, Right = 0, Bottom = 0 }) end)
     pcall(function() slot:SetHorizontalAlignment(1) end)
     -- what the keeper has written, the newest last
-    local icon, messageClass = Core.asset(ICON), Core.asset(MESSAGE)
-    local who = (stalls()[sel.zone] or {}).nm or "Market stall"
+    local icon, messageClass = KStall.icon(), Core.asset(MESSAGE)
+    local who = (stalls()[sel.zone] or {}).nm or "Kowloon stall"
     for _, text in ipairs(v.log) do
         pcall(function()
             local w = lib:Create(ui, messageClass, nil)

@@ -54,12 +54,13 @@ Kowloon.ZONES = {
 -- game's lists, under assets/kowloon). The addon clears such a floor of its inner walls and of
 -- what stood on it; the way in is its stairs. A key city.zone does not have is a floor the
 -- city was made without. Every other room to live in is had with a key: coop/kkeys.lua.
+-- `boosts`: what it adds to its area in place of the row's numbers (coop/bends.lua HB).
 Kowloon.HIDEOUTS = {
-    mike1 = { id = "DDSMP-KOWLOON-FLOOR-W", from = "HIDEOUT-STING-BUILDING-FLOOR", name = "West Kowloon top floor", level = 18, price = 6500, sort = 30, save = true,
+    mike1 = { id = "DDSMP-KOWLOON-FLOOR-W", from = "HIDEOUT-STING-BUILDING-FLOOR", boosts = { clients = 4, dealers = 2 }, name = "West Kowloon top floor", level = 18, price = 6500, sort = 30, save = true,
         picture = "../kowloon/hideout_top", text = "A whole floor under the roof of a West Kowloon block. Nobody above, nobody passing through." },
-    mike2 = { id = "DDSMP-KOWLOON-FLOOR-E", from = "HIDEOUT-STING-BUILDING-FLOOR", name = "East Kowloon top floor", level = 20, price = 6500, sort = 32, save = true,
+    mike2 = { id = "DDSMP-KOWLOON-FLOOR-E", from = "HIDEOUT-STING-BUILDING-FLOOR", boosts = { clients = 4, dealers = 2 }, name = "East Kowloon top floor", level = 20, price = 6500, sort = 32, save = true,
         picture = "../kowloon/hideout_big", text = "A whole floor under the roof of an East Kowloon block. Nobody above, nobody passing through." },
-    mike3 = { id = "DDSMP-KOWLOON-FLOOR-M", from = "HIDEOUT-STING-BUILDING-FLOOR", name = "Mid Kowloon top floor", level = 16, price = 4500, sort = 31, save = true,
+    mike3 = { id = "DDSMP-KOWLOON-FLOOR-M", from = "HIDEOUT-STING-BUILDING-FLOOR", boosts = { clients = 4, dealers = 2 }, name = "Mid Kowloon top floor", level = 16, price = 4500, sort = 31, save = true,
         picture = "../kowloon/hideout_w2", text = "The top floor of a Mid Kowloon block, all of it. Smaller than the other two." },
 }
 
@@ -160,9 +161,17 @@ local function sites()
         elseif kind == "H" and #v >= 10 then
             out.rooms[#out.rooms + 1] = { key = v[1], level = v[2], x = v[3], y = v[4], z = v[5], hx = v[6], hy = v[7], hz = v[8], dx = v[9], dy = v[10],
                 station = #v >= 14 and { v[11], v[12], v[13], v[14] } or nil }
+        elseif kind == "F" and #v >= 1 then
+            out.whole = out.whole or {}
+            out.whole[v[1]] = #v >= 11 and { x0 = v[8], x1 = v[9], y0 = v[10], y1 = v[11] } or true
         end
     end
     f:close()
+    -- (F: a whole floor; its door is where the stairs come up; the box of its stairs)
+    for _, r in ipairs(out.rooms) do
+        r.whole = out.whole and out.whole[r.key] or nil
+        if type(r.whole) == "table" then r.stair = r.whole end
+    end
     if not out.box or #out.points == 0 then return nil end
     -- (a city.zone without shares: equal ones)
     if #out.parts ~= #Kowloon.ZONES then
@@ -218,11 +227,41 @@ local function doorSides(r)
              W = math.abs(r.dy - (r.y - r.hy)) < 60, E = math.abs(r.dy - (r.y + r.hy)) < 60 }
 end
 
+-- The top of what a room stands on, as the view's line meets it (a room on the street stands on
+-- the map's own ground, a little above or below where the city puts its floor, and that ground
+-- may come in only after the room is made): the highest of four points half way to the corners,
+-- near where the floor should be; nil when nothing is met. The room's own floor plate is let
+-- through meanwhile.
+local KSL = nil
+local function floorTop(r, own)
+    local player = Core.player()
+    if not player then return nil end
+    if own then own:SetActorEnableCollision(false) end
+    KSL = (KSL and valid(KSL)) and KSL or StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+    local want = r.z - ROOM_UP
+    local top = nil
+    for _, d in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+        local px, py = r.x + d[1] * r.hx / 2, r.y + d[2] * r.hy / 2
+        local hit = {}
+        local ok = KSL:LineTraceSingle(player, { X = px, Y = py, Z = want + 60 }, { X = px, Y = py, Z = want - 80 }, 1, false, {}, 0, hit, true, {}, {}, 0)
+        if ok then
+            local hz = nil
+            pcall(function() hz = hit.ImpactPoint.Z end)
+            if hz and hz > want - 60 and hz < want + 20 and (not top or hz > top) then top = hz end
+        end
+    end
+    if own then own:SetActorEnableCollision(true) end
+    return top
+end
+
 local function line(world, r, into)
     plates = into
     local x, y, z, hx, hy = r.x, r.y, r.z, r.hx, r.hy
     local high = 2 * ROOM_UP - 2
-    plate(world, "floor", x, y, z - ROOM_UP + 1, 2 * hx, 2 * hy, 1)
+    -- (the floor's plate just over what the room stands on, so the view meets the plate first)
+    local ok, top = pcall(floorTop, r)
+    local fz = (ok and top) and math.max(top + 2, z - ROOM_UP + 1) or (z - ROOM_UP + 4)
+    local floor = plate(world, "floor", x, y, fz, 2 * hx, 2 * hy, 1)
     plate(world, "ceiling", x, y, z + ROOM_UP - 1, 2 * hx, 2 * hy, 1)
     local door = doorSides(r)
     local GAP = 58
@@ -243,6 +282,49 @@ local function line(world, r, into)
     wall("W", false, y - hy + 1, x - hx, x + hx, r.dx)
     wall("E", false, y + hy - 1, x - hx, x + hx, r.dx)
     plates = nil
+    return floor
+end
+
+-- On a whole floor the stairs stand in a box of walls: plates on the outer faces of those
+-- walls, so that things hang on them too. Where a wall is is found by the view's line, from
+-- outside the box towards it, a tile at a time (the floor's walls are in the world by then);
+-- none where the box lies against the room's own wall or is open. Gives how many were made.
+local function stairPlates(world, r, into)
+    local b = r.stair
+    local player = Core.player()
+    if not b or not player then return 0 end
+    KSL = (KSL and valid(KSL)) and KSL or StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+    local high, z = 2 * ROOM_UP - 2, r.z - 20
+    local made = 0
+    -- (a side: along y at x = at, or along x at y = at; `out`: +1 or -1, the way out of the box)
+    local function side(alongY, at, out, from, to)
+        local wallAt = alongY and r.x or r.y
+        local half = alongY and r.hx or r.hy
+        if math.abs(at - (wallAt + out * half)) < 40 then return end
+        local n = math.max(1, math.floor((to - from) / 100 + 0.5))
+        local step = (to - from) / n
+        for i = 0, n - 1 do
+            local m = from + (i + 0.5) * step
+            local a = alongY and { X = at + out * 50, Y = m, Z = z } or { X = m, Y = at + out * 50, Z = z }
+            local c = alongY and { X = at - out * 30, Y = m, Z = z } or { X = m, Y = at - out * 30, Z = z }
+            local hit = {}
+            local ok = KSL:LineTraceSingle(player, a, c, 1, false, {}, 0, hit, true, {}, {}, 0)
+            local face = nil
+            if ok then pcall(function() face = alongY and hit.ImpactPoint.X or hit.ImpactPoint.Y end) end
+            if face and math.abs(face - at) < 30 then
+                plates = into
+                if alongY then plate(world, "wall", face + out * 1.5, m, r.z, 1, step, high)
+                else plate(world, "wall", m, face + out * 1.5, r.z, step, 1, high) end
+                plates = nil
+                made = made + 1
+            end
+        end
+    end
+    side(true, b.x1, 1, b.y0, b.y1)
+    side(true, b.x0, -1, b.y0, b.y1)
+    side(false, b.y0, -1, b.x0, b.x1)
+    side(false, b.y1, 1, b.x0, b.x1)
+    return made
 end
 
 -- A save station on the wall the door is in, beside the door: { x, y, z, yaw }.
@@ -266,13 +348,18 @@ end
 -- sizes hx hy, the tile inside its door dx dy. `h`: as an entry of Kowloon.HIDEOUTS. `k`: which
 -- of the areas it is in. Gives what Kowloon keeps of it: { h, actor, pawn, at }.
 local function setUp(world, r, h, k)
-    -- (the camera looks into the room from over its door)
+    -- (the camera looks into the room from over its door; on a whole floor, where the door is
+    -- the stairs, from the far side towards them)
     local yaw = math.deg(math.atan(r.y - r.dy, r.x - r.dx))
-    local pawn = spawn(world, VIEWER, r.x, r.y, r.z - 40, yaw)
+    if r.whole then yaw = (yaw + 180) % 360 end
     -- (the camera hangs on an arm round the room's middle and is turned with the mouse:
     -- short enough to stay inside the walls all the way round. The pawn itself sets
-    -- its arm from these two numbers only while it is being made, so the arm is set too.)
+    -- its arm from these two numbers only while it is being made, so the arm is set too.
+    -- In a large room the arm lifts the camera up to the ceiling: the arm's foot goes
+    -- down so that the camera stays 30 under the ceiling at most.)
     local arm = (math.min(r.hx, r.hy) - 35) / 0.883
+    local lower = math.max(0, arm * 0.469 - (ROOM_UP - 30 + 40))
+    local pawn = spawn(world, VIEWER, r.x, r.y, r.z - 40 - lower, yaw)
     pawn.camRotOffset = -28
     pawn.camArmLength = arm
     pawn.SpringArm.TargetArmLength = arm
@@ -297,6 +384,7 @@ local function setUp(world, r, h, k)
     local e = { h = h, actor = rent, pawn = pawn, picker = picker, at = { r.x, r.y, r.z }, extra = {} }
     local lined, why = pcall(line, world, r, e.extra)
     plates = nil
+    if lined then e.room, e.floor = r, why end
     if not lined then log("Kowloon: the room '%s' could not be lined for furniture: %s", tostring(h.id), tostring(why)) end
     if h.save then
         -- (where city.zone says, else beside the door)
@@ -323,7 +411,7 @@ local function make(player, city)
     local world = player:GetWorld()
     local b = city.box
     local cx = (b.x0 + b.x1) / 2
-    local areas, gizmos, count = {}, {}, 0
+    local areas, gizmos, count, all = {}, {}, 0, {}
     for k, z in ipairs(Kowloon.ZONES) do
         local q = city.parts[k]
         local cy = (q.y0 + q.y1) / 2
@@ -334,6 +422,7 @@ local function make(player, city)
                 local a = spawn(world, POINT, p.x, p.y, p.z, 0)
                 a.nightTime = p.night
                 points[#points + 1] = a
+                all[#all + 1] = a
             end
         end
         if #points == 0 then error("no waiting places in " .. z.id) end
@@ -363,7 +452,7 @@ local function make(player, city)
             if not ok then log("Kowloon: the room '%s' could not be set up: %s", tostring(r.key), tostring(e)) end
         end
     end
-    S.areas, S.gizmos, S.hides, S.box, S.parts = areas, gizmos, hides, b, city.parts
+    S.areas, S.gizmos, S.hides, S.box, S.parts, S.points = areas, gizmos, hides, b, city.parts, all
     log("Kowloon: %d areas are in the world: %d waiting places, %d rooms to rent", #areas, count, #hides)
 end
 
@@ -376,6 +465,9 @@ local function tick()
         return
     end
     local address = player:GetAddress()
+    -- (a save is being loaded in the running game: nothing is made for the old player)
+    if S.stale and S.stale.address == address and os.clock() - S.stale.at < 90 then return end
+    S.stale = nil
     if S.world ~= address then
         S.world, S.made, S.areas, S.hides, S.lookAt, S.failed = address, false, {}, {}, 0, false
     end
@@ -416,6 +508,102 @@ Core.every(2, function()
     if not live() then return end
     local ok, e = pcall(tick)
     if not ok then log("Kowloon: %s", tostring(e)) end
+end)
+
+-- A save loaded from inside the game keeps the level and replaces the player: the areas, waiting
+-- places and rooms made for the old player are still standing and would be made a second time
+-- for the new one (every room twice in the game's list of hideouts). They are taken away now,
+-- while the old player is here.
+require("coop.world").listen("loading", function()
+    if not live() or not S.made then return end
+    local player = Core.player()
+    if not player or player:GetAddress() ~= S.world then return end
+    local function gone(a) pcall(function() if Core.alive(a) then a:K2_DestroyActor() end end) end
+    local n = 0
+    for _, x in ipairs(S.hides or {}) do
+        for _, a in ipairs(x.extra or {}) do gone(a) end
+        gone(x.picker)
+        gone(x.pawn)
+        gone(x.actor)
+        n = n + 1
+    end
+    for _, a in ipairs(S.points or {}) do gone(a) end
+    for _, a in ipairs(S.gizmos or {}) do gone(a) end
+    for _, a in ipairs(S.areas or {}) do gone(a) end
+    S.made, S.areas, S.gizmos, S.hides, S.points = false, {}, {}, {}, {}
+    S.stale = { address = S.world, at = os.clock() }
+    log("Kowloon: a save is loaded in the running game: the areas and %d rooms taken away", n)
+end)
+
+---------------------------------------------------------------- clients up in the city
+
+-- The game puts a client (or a dealer) down where they wait, often a floor or more up in the
+-- city, and the city's floors stand in the world only near the player: one put down far off
+-- falls to the street, away from their marker, which stays where they wait. So a client whose
+-- marker is in the city is held at the marker's floor while that floor is not there (in the
+-- air, not moving), and set down on it once it is; one that has fallen is put back up. A client
+-- that has walked off from their marker is left alone.
+local CLIENTS = { "/Game/Skeletal/NPC/Klienci/saleClientMaleBP.saleClientMaleBP_C", "/Game/Skeletal/NPC/Klienci/saleClientFemaleBP.saleClientFemaleBP_C" }
+Kowloon.STOREY = 300
+Kowloon.HOLD_NEAR = 250          -- a client this near their marker (flat) is still at it
+local held = {}                  -- address of a client -> true while held in the air
+Kowloon.held = held
+local KSL = nil
+
+-- The floor at a place, looked for from a little over the storey `z` to a little under it.
+local function floorAt(npc, x, y, z)
+    KSL = KSL or StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+    local hit = {}
+    local ok, yes = pcall(function()
+        return KSL:LineTraceSingle(npc, { X = x, Y = y, Z = z + 60 }, { X = x, Y = y, Z = z - 60 }, 0, false, { npc }, 0, hit, true, {}, {}, 0)
+    end)
+    if ok and yes then return hit.ImpactPoint.Z end
+    return nil
+end
+
+local function holdClients()
+    if not S.made or not S.box then return end
+    local z0 = S.box.z0 or 100
+    for _, path in ipairs(CLIENTS) do
+        for _, npc in ipairs(Core.actors(path) or {}) do
+            pcall(function()
+                local key = npc:GetAddress()
+                local marker = npc.saleMarker
+                if not valid(marker) then held[key] = nil return end
+                local m, l = marker:K2_GetActorLocation(), npc:K2_GetActorLocation()
+                local mv = npc.CharacterMovement
+                if not Kowloon.zoneAt(m.X, m.Y) or (l.X - m.X) ^ 2 + (l.Y - m.Y) ^ 2 > Kowloon.HOLD_NEAR ^ 2 then
+                    if held[key] then
+                        held[key] = nil
+                        mv:SetMovementMode(1, 0)
+                    end
+                    return
+                end
+                local storey = z0 + Kowloon.STOREY * math.floor((m.Z - z0 + 60) / Kowloon.STOREY)
+                local floor = floorAt(npc, l.X, l.Y, storey)
+                local want = (floor or storey) + npc.CapsuleComponent:GetScaledCapsuleHalfHeight() + 2
+                if floor then
+                    if held[key] or l.Z < storey - 100 then
+                        npc:K2_SetActorLocation({ X = l.X, Y = l.Y, Z = want }, false, {}, true)
+                        mv:SetMovementMode(1, 0)
+                        held[key] = nil
+                    end
+                else
+                    if not held[key] then
+                        mv:SetMovementMode(0, 0)
+                        held[key] = true
+                    end
+                    if math.abs(l.Z - want) > 20 then npc:K2_SetActorLocation({ X = l.X, Y = l.Y, Z = want }, false, {}, true) end
+                end
+            end)
+        end
+    end
+end
+
+Core.every(0.5, function()
+    if not live() then return end
+    local ok, e = pcall(holdClients)
+    if not ok then log("Kowloon: clients: %s", tostring(e)) end
 end)
 
 ---------------------------------------------------------------- the maps
@@ -614,6 +802,61 @@ function Kowloon.rented()
     end
     return out
 end
+
+-- The walls round a whole floor's stairs get their plates once the player is near (above). A
+-- room's floor plate is looked at again while the player is near it (what the room stands on is
+-- there by then) and lifted over it when it is under it.
+Core.every(3, function()
+    if not live() or not S.made then return end
+    local player = Core.player()
+    if not player then return end
+    local ok, l = pcall(function() return player:K2_GetActorLocation() end)
+    if not ok or not l then return end
+    for _, e in ipairs(S.hides or {}) do
+        local r, fl = e.room, e.floor
+        if r and r.stair and not e.stairDone and (l.X - r.x) ^ 2 + (l.Y - r.y) ^ 2 < 2500 ^ 2 and math.abs(l.Z - r.z) < 1000 then
+            local ok2, n = pcall(stairPlates, player:GetWorld(), r, e.extra)
+            plates = nil
+            e.stairTries = (e.stairTries or 0) + 1
+            if ok2 and n > 0 then
+                e.stairDone = true
+                log("Kowloon: %d plates on the walls round the stairs of '%s'", n, tostring(e.h.id))
+            elseif e.stairTries >= 20 then
+                e.stairDone = true
+                log("Kowloon: no walls found round the stairs of '%s' (%s)", tostring(e.h.id), tostring(n))
+            end
+        end
+        if r and fl and (l.X - r.x) ^ 2 + (l.Y - r.y) ^ 2 < 4000 ^ 2 and math.abs(l.Z - r.z) < 1500 then
+            pcall(function()
+                if not valid(fl) then return end
+                local top = floorTop(r, fl)
+                local at = fl:K2_GetActorLocation()
+                if top and top + 2 > at.Z + 0.25 then
+                    fl:K2_SetActorLocation({ X = at.X, Y = at.Y, Z = top + 2 }, false, {}, true)
+                    log("Kowloon: the floor of '%s' lifted from %.1f to %.1f", tostring(e.h.id), at.Z, top + 2)
+                end
+            end)
+        end
+    end
+end)
+
+-- A rented room has the game's white house over it (the rent area's own marker). While the
+-- locator (coop/locate.lua) shows the rooms, the city's rooms go without it.
+Core.every(1, function()
+    if not live() or not S.made then return end
+    local W = require("coop.world")
+    local hide = (W.extras() and Core.experimental and Core.experimental("KowloonLocator")) and true or false
+    for _, e in ipairs(S.hides or {}) do
+        if e.markerHidden ~= hide then
+            pcall(function()
+                if valid(e.actor) and valid(e.actor.marker) then
+                    e.actor.marker:SetHiddenInGame(hide, false)
+                    e.markerHidden = hide
+                end
+            end)
+        end
+    end
+end)
 
 -- Whether the city is in the world (the addon's state.txt says so).
 function Kowloon.inWorld() return cityIn() ~= nil end

@@ -764,6 +764,7 @@ local BINDS = {
     { key = "TagNextKey", name = "Next tag", desc = "While the spray marker is out", default = "R" },
     { key = "TagPaintKey", name = "Coats of paint", desc = "While the spray marker is out", default = "C" },
     { key = "DeliveryListKey", name = "Sort the task list", desc = "Delivery list. Long press: hide/show what others have marked", default = "O" },
+    { key = "KowloonMarkersKey", name = "Kowloon markers", desc = "In Kowloon: the next set of markers. Long press: off", default = "L" },
 }
 
 -- What the screen is doing about a key: { key (of config.lua), phase = "listen" | "confirm",
@@ -780,7 +781,7 @@ end
 -- What the game itself has on its keys: engine key name (upper case) -> what for.
 local function gameKeys()
     local out = {}
-    for _, k in ipairs({ "Y", "H", "L", "F10", "ESCAPE" }) do out[k] = "the game" end
+    for _, k in ipairs({ "Y", "H", "F10", "ESCAPE" }) do out[k] = "the game" end
     pcall(function()
         local is = StaticFindObject("/Script/Engine.Default__InputSettings")
         is.ActionMappings:ForEach(function(_, v)

@@ -250,8 +250,34 @@ local function spawnGuard(player, v)
     pcall(function() if valid(npc.RamaSave) then npc.RamaSave:K2_DestroyComponent(npc) end end)
     pcall(function() npc.StandStill = true end)
     pcall(function() npc:K2_SetActorRotation({ Pitch = 0, Yaw = yaw, Roll = 0 }, false) end)
-    return npc
+    -- (he never walks: held where he stands, so that a floor not yet in the world, as at the edge of where the
+    -- city's floors are, cannot let him fall to the one below)
+    local half = 88
+    pcall(function() half = npc.CapsuleComponent:GetScaledCapsuleHalfHeight() end)
+    local spot = { npc = npc, x = gx, y = gy, z = v.floor + half + 2, yaw = yaw }
+    pcall(function() npc.CharacterMovement:SetMovementMode(0, 0) end)
+    pcall(function() npc:K2_SetActorLocation({ X = spot.x, Y = spot.y, Z = spot.z }, false, {}, true) end)
+    return npc, spot
 end
+
+-- The guards stay on their spots. Only the guards of the row that stands are looked at: a guard taken
+-- away with his den is off the list before he is destroyed (a freed actor must never be called).
+Core.every(1, function()
+    if not live() or not row then return end
+    for _, g in ipairs(row.guards) do
+        if Core.alive(g.npc) then
+            pcall(function()
+                local l = g.npc:K2_GetActorLocation()
+                if math.abs(l.X - g.x) + math.abs(l.Y - g.y) > 30 or math.abs(l.Z - g.z) > 20 then
+                    g.npc.CharacterMovement:SetMovementMode(0, 0)
+                    g.npc:K2_SetActorLocationAndRotation({ X = g.x, Y = g.y, Z = g.z }, { Pitch = 0, Yaw = g.yaw, Roll = 0 }, false, {}, true)
+                end
+            end)
+        end
+    end
+end)
+
+function Slots.guardSpots() return row and row.guards or {} end
 
 local function buildRow(si)
     local site = SITES[si]
@@ -259,7 +285,7 @@ local function buildRow(si)
     local world = player:GetWorld()
     local first = row == nil
     -- (siteOf: for every one of `actors` the site it is a piece of; 0 for what all the sites share)
-    if first then row = { actors = {}, siteOf = {}, owner = player:GetAddress(), machines = {}, pictures = {}, dim = {}, keep = {}, sites = {}, fixed = {} } end
+    if first then row = { actors = {}, siteOf = {}, owner = player:GetAddress(), machines = {}, pictures = {}, dim = {}, keep = {}, sites = {}, fixed = {}, guards = {} } end
     local shared = false
     local base = (si - 1) * 3
     for n = 1, 3 do row.machines[base + n] = { floor = FLOOR + site.dz } end
@@ -372,10 +398,12 @@ local function buildRow(si)
         end
     end
     if site.guard and site.room then
-        local ok, g = pcall(spawnGuard, player, site.room)
+        local ok, g, spot = pcall(spawnGuard, player, site.room)
         if ok then
             row.actors[#row.actors + 1] = g
             row.siteOf[#row.actors] = si
+            spot.si = si
+            row.guards[#row.guards + 1] = spot
         else
             log("Slots: no bodyguard at site %d: %s", si, tostring(g))
         end
@@ -388,7 +416,9 @@ end
 -- Takes one site's row away again (a den the player has left); the others stand.
 local function removeSite(si)
     if not row or not row.sites[si] then return end
-    local actors, siteOf, fixed = {}, {}, {}
+    local actors, siteOf, fixed, guards = {}, {}, {}, {}
+    for _, g in ipairs(row.guards) do if g.si ~= si then guards[#guards + 1] = g end end
+    row.guards = guards
     for i, a in ipairs(row.actors) do
         if row.siteOf[i] == si then
             pcall(function() if valid(a) then a:K2_DestroyActor() end end)

@@ -122,19 +122,28 @@ Bends.HIDEOUT = { id = "DDSMP-BENDS-GARAGES", from = "HIDEOUT-STINK-THREE-GARAGE
 Bends.HIDEOUTS = { Bends.HIDEOUT,
     { id = "DDSMP-BENDS-SHOP", from = "COMMUNE-01", name = "Back room", save = true,
       text = "A room behind the shops of North Bends, with a door of its own to the street.", area = "North Bends",
-      zone = "BENDS_NORTH", level = 20, price = 1100, half = { 462.4, 278.2, 189 }, picture = "hideout_shop" },
+      zone = "BENDS_NORTH", level = 20, price = 1800, half = { 462.4, 278.2, 189 }, picture = "hideout_shop" },
     { id = "DDSMP-BENDS-WAREHOUSE", from = "HIDEOUT-OLDTOWN-SMALL-WAREHOUSE", name = "Small warehouse", save = true,
       text = "A small warehouse in South Bends. One metal door, no neighbours.", area = "South Bends",
-      zone = "BENDS_SOUTH", level = 18, price = 900, half = { 487, 391.9, 160 }, picture = "hideout_warehouse" },
+      zone = "BENDS_SOUTH", level = 18, price = 1400, half = { 487, 391.9, 160 }, picture = "hideout_warehouse" },
     { id = "DDSMP-BENDS-BLOCK", from = "HIDEOUT-OLDTOWN-SMALL-WAREHOUSE", name = "Ground floor", save = true,
       text = "The whole ground floor of a block at the edge of the Bends. One room, one door.", area = "North Bends",
-      zone = "BENDS_NORTH", level = 21, price = 1400, half = { 500, 805, 160 }, picture = "hideout_block" },
+      zone = "BENDS_NORTH", level = 21, price = 2100, half = { 500, 805, 160 }, picture = "hideout_block", arm = 2600, pitch = -55 },
+    { id = "DDSMP-BENDS-FLAT", from = "HIDEOUT-OLDTOWN-SMALL-WAREHOUSE", name = "Flat by the swings", save = true,
+      text = "A ground floor flat in South Bends, by the swings. A door of its own and a fire escape at the back.", area = "South Bends",
+      zone = "BENDS_SOUTH", level = 19, price = 1600, half = { 490, 435, 160 }, picture = "hideout_flat" },
 }
 local HIDE_DB = "/Game/DataTables/HideoutDatabase.HideoutDatabase"
 local HF = { name = "HidoutName_2_0878FE454DDCB9B12F4A00ABECFB6214", text = "HideoutDescription_4_3857FE4649F4BC6A12EB38B84D4BF5AE",
     area = "Area_6_E845C8BD4A2D60C0D54143A5C6C5163B", level = "HideoutMinLevel_12_8C8008ED4E4843B2B1F8E6A7ACC654DC",
     price = "HidoutPrice_15_208A0A93481A551120BB4EAB2334C450", save = "SaveStation_21_3A62421F4292A1519F766B8BBE1EC079",
     icon = "HideoutIcon_9_2C1BD03846E7813C87DAFCB01A22E415" }
+-- What a hideout adds to its area (`boosts` of a hideout: these names, each an override of the
+-- row it was made from; the last two are whole numbers).
+local HB = { respect = "RespectBoost_24_663EAF1D45C2A8033B7209AA9DD9EC1F", respectPerc = "RespectPercBoost_30_094A96FB4FEDF2F87B30AEBE0ABBA072",
+    respectDrop = "RespectDropBoost_33_7ED87EB74917CD6D82779D91634462B8", exp = "ExpBoost_34_1A9687AA41E403E3ED455997C7981035",
+    saleSpeed = "SaleSpeedBoost_36_F2BD0EA5486334216A30C184348BC10D",
+    clients = "ClientBoost_27_D94690514103FD85A581DEB2864C3D59", dealers = "MaxDealerBoost_39_D89D2A234CF0CA439535E581158CC71D" }
 local HIDE_KEPT = { "areaRented", "areaRentedTill", "areaOnDebt", "areaTerminated", "areaVisits", "appartmentInventoryNames",
     "appartmentInventoryQuantities", "CustomHideoutName" }
 
@@ -735,6 +744,9 @@ local function ensureHideRow(h)
         r[HF.level] = h.level
         r[HF.price] = h.price + 0.0
         r[HF.save] = h.save == true
+        for k, v in pairs(h.boosts or {}) do
+            if k == "clients" or k == "dealers" then r[HB[k]] = math.floor(v) else r[HB[k]] = v + 0.0 end
+        end
         -- (its own picture, where there is one; else that of the hideout its row was made from)
         local t = h.picture and Bends.picture and Bends.picture(h.picture)
         if t then r[HF.icon] = t end
@@ -801,7 +813,25 @@ local function hideoutAreas()
         pcall(function()
             if not a:IsValid() then return end
             local id = a.HideoutID:ToString()
-            for _, h in ipairs(Bends.HIDEOUTS) do if h.id == id then S.hides[id] = a end end
+            for _, h in ipairs(Bends.HIDEOUTS) do
+                if h.id == id then
+                    S.hides[id] = a
+                    -- (the layout's areas carry the prices they were placed with)
+                    if h.price and not h.group then a.areaPrice = h.price end
+                    -- (and the camera of Mike's screen as far out and as steep as `arm` and `pitch` say)
+                    if h.arm then
+                        pcall(function()
+                            local pawn = a.wallPickerRef.appartmentViewer
+                            pawn.camArmLength = h.arm
+                            pawn.SpringArm.TargetArmLength = h.arm
+                            if h.pitch then
+                                pawn.camRotOffset = h.pitch
+                                pawn.SpringArm:K2_SetRelativeRotation({ Pitch = h.pitch, Yaw = 0, Roll = 0 }, false, {}, false)
+                            end
+                        end)
+                    end
+                end
+            end
         end)
     end
     return S.hides
@@ -934,14 +964,17 @@ local function groundAt(player, x, y)
     return z
 end
 
--- Where somebody stands can be set by eye: a spot of DDS Scout's layout (its tool screen,
--- OBJECTS) that has his key for its name takes the place of the x, y and yaw above. The
--- layout file is looked through again every now and then, so that a spot moved in build
--- mode moves the man.
+-- Where somebody stands can be set by eye: a spot of the sector's layout (placed with DDS
+-- Scout's tool screen, OBJECTS) that has his key for its name takes the place of the x, y and
+-- yaw above. The spots are read from the mod's own copy of the layout (coop/layout.lua);
+-- while DDS Scout, the dev tool, shows the layout itself, from Scout's file, looked through
+-- again every now and then so that a spot moved in build mode moves the man.
 Bends.SPOTS_FROM = nil          -- (another layout file to read them from)
 Bends.SPOTS_EVERY = 15
 local function spotsFile()
     if Bends.SPOTS_FROM then return Bends.SPOTS_FROM end
+    local okL, Layout = pcall(require, "coop.layout")
+    if okL and type(Layout) == "table" and not Layout.scoutShows() then return Layout.FILE end
     local dir = Core.MOD_DIR .. "/../DDSScout"
     local f = io.open(dir .. "/build_state.json", "r")
     if not f then return nil end
@@ -1346,6 +1379,9 @@ local function tick()
         return
     end
     local address = player:GetAddress()
+    -- (a save is being loaded in the running game: nothing is put in for the old player)
+    if S.stale and S.stale.address == address and os.clock() - S.stale.at < 90 then return end
+    S.stale = nil
     if S.world ~= address then
         S.world, S.active, S.areas, S.given, S.restored, S.lookAt, S.since, S.people = address, false, {}, {}, {}, 0, os.clock(), {}
         S.hides, S.hideSet, S.hideDone, S.hideAt, S.hideTries, S.hideOpen = nil, nil, false, 0, 0, nil
@@ -1433,6 +1469,36 @@ Core.every(2, function()
     if not live() then return end
     local ok, e = pcall(tick)
     if not ok then log("Bends: %s", tostring(e)) end
+end)
+
+-- A save loaded from inside the game keeps the level and replaces the player: the people,
+-- music, map names and checkpoint put in for the old player are still standing and would be
+-- put in a second time for the new one. They are taken away now, while the old player is here.
+local function gone(a) pcall(function() if Core.alive(a) then a:K2_DestroyActor() end end) end
+World.listen("loading", function()
+    if not live() or World.gone then return end
+    local player = Core.player()
+    if not player or player:GetAddress() ~= S.world then return end
+    local Avatar = require("coop.avatar")
+    local n = 0
+    for _, p in pairs(S.people or {}) do
+        pcall(Avatar.destroyStandIn, p)
+        n = n + 1
+    end
+    S.people = {}
+    for _, m in ipairs(S.music or {}) do
+        for _, sp in ipairs(m.speakers or {}) do gone(sp) end
+        gone(m.actor)
+    end
+    S.music, S.musicDone, S.musicAt = nil, false, 0
+    for _, a in pairs(S.mapNames or {}) do gone(a) end
+    S.mapNames = nil
+    checkpointOff()
+    -- (what it was handed of the world, the Kowloon addon's areas and rooms among it, goes too)
+    S.active, S.areas, S.given, S.restored = false, {}, {}, {}
+    S.hides, S.hideSet, S.hideDone = nil, nil, false
+    S.stale = { address = S.world, at = os.clock() }
+    log("Bends: a save is loaded in the running game: %d people and what was put in taken away", n)
 end)
 
 -- The game goes through its table at the end of every load and adds the areas it does not

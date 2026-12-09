@@ -34,7 +34,7 @@ Thumbs.SHOTS = SHOTS
 Thumbs.FEMALE_DROP = { face = 6, head = 9, hair = 12 }
 function Thumbs.lower(spec)
     local body = spec and spec.look and spec.look.body
-    if type(body) == "string" and body:sub(1, 6) == "SK_fe_" then return -(Thumbs.FEMALE_DROP[spec.shot or "body"] or 0) end
+    if (type(body) == "string" and body:sub(1, 6) == "SK_fe_") or (spec and spec.female) then return -(Thumbs.FEMALE_DROP[spec.shot or "body"] or 0) end
     return 0
 end
 local BATCH = 2              -- figures put up at the same time (building one takes a while)
@@ -185,7 +185,10 @@ Core.onTick(function()
         for _ = 1, BATCH do
             local e = table.remove(queue, 1)
             if not e then break end
-            local ok, fig = pcall(Avatar.buildStandIn, e.spec.look, job.x, job.y, job.z, 180, nil)
+            -- (`copy`: a character of the game's as it was put together, Avatar.buildCopy)
+            local ok, fig
+            if e.spec.copy then ok, fig = pcall(Avatar.buildCopy, e.spec.copy, job.x, job.y, job.z, 180)
+            else ok, fig = pcall(Avatar.buildStandIn, e.spec.look, job.x, job.y, job.z, 180, nil) end
             if ok and fig then
                 pcall(function()
                     e.cam:K2_SetActorLocationAndRotation({ X = job.x - e.shot.dist, Y = job.y, Z = job.z + e.shot.up + Thumbs.lower(e.spec) }, { Pitch = e.shot.pitch or 0, Yaw = 0, Roll = 0 }, false, {}, true)

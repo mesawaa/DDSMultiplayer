@@ -904,6 +904,16 @@ local function wanted()
     return out
 end
 
+-- Name on the map -> the colour its icon is drawn in there, for every marked client out there
+-- (nil: none). For other drawings of the same markers (coop/locate.lua).
+function Marks.colourByName()
+    local want = wanted()
+    if not want then return nil end
+    local out = {}
+    for name, hex in pairs(want) do out[name] = shaded(hex) end
+    return out
+end
+
 local map = { widget = nil, painted = {} }
 
 local function paintMap(player, want)

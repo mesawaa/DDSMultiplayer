@@ -28,6 +28,8 @@ local function colourOf(id)
     return ORANGE, "orange"
 end
 
+Team.colourOf = colourOf
+
 local function note(id, p)
     local list = recent[id] or {}
     recent[id] = list

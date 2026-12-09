@@ -1725,6 +1725,49 @@ function Avatar.buildStandIn(look, x, y, z, yaw, name, pose)
     return p
 end
 
+-- A copy of a character of the game's as it was put together (KShop's keepers, read by coop/kstall.lua):
+-- `parts` = { { m = mesh path, t = { material paths, by slot }, h = hidden } }, the first the one the
+-- others take their pose from. It holds the meshes' own first pose. Taken down with destroyStandIn.
+function Avatar.buildCopy(parts, x, y, z, yaw)
+    local player = World.player()
+    if not player or type(parts) ~= "table" then return nil end
+    local world = player:GetWorld()
+    local p = { actors = {}, followers = {}, x = x, y = y, z = z, yaw = yaw }
+    local ok, e = pcall(function()
+        for _, part in ipairs(parts) do
+            local m = type(part.m) == "string" and asset(part.m) or nil
+            if m then
+                local a = spawn(world, "/Script/Engine.SkeletalMeshActor", { x = x, y = y, z = z })
+                p.actors[#p.actors + 1] = a
+                a:SetActorEnableCollision(false)
+                local c = a.SkeletalMeshComponent
+                c:SetSkeletalMesh(m, true)
+                for i, path in ipairs(part.t or {}) do
+                    local mt = (type(path) == "string" and path ~= "") and asset(path) or nil
+                    if mt then c:SetMaterial(i - 1, mt) end
+                end
+                if not p.comp then
+                    p.body, p.comp = a, c
+                    pcall(function() c.VisibilityBasedAnimTickOption = 0 end)
+                else
+                    c:SetMasterPoseComponent(p.comp, false)
+                    a:K2_AttachToActor(p.body, FName("None"), 2, 2, 2, false)
+                    p.followers[#p.followers + 1] = c
+                end
+                if part.h then c:SetVisibility(false, false) end
+            end
+        end
+        if not p.body then error("none of its parts are to be had") end
+        p.body:K2_SetActorLocationAndRotation({ X = x, Y = y, Z = z + FEET_OFFSET }, { Pitch = 0, Yaw = yaw + MESH_YAW, Roll = 0 }, false, {}, true)
+    end)
+    if not ok then
+        log("Could not copy a character: %s", tostring(e))
+        destroy(p)
+        return nil
+    end
+    return p
+end
+
 -- Plays an animation on a stand-in, looping (nil: back to the idle animation).
 function Avatar.poseStandIn(p, path)
     if not p or not valid(p.comp) then return end

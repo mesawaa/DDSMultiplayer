@@ -9,9 +9,21 @@
 --   - the dead drops in the city with a package to pick up or to leave (their marker on the
 --     map): the map's delivery icon, at the edge as well;
 --   - the clients and dealers that have a marker on the map and stand in the city: the map's
---     client icon in the map's green or orange; only while they are in front of the player.
+--     client icon in the map's green or orange, or, for a client a player has marked
+--     (coop/marks.lua), in that player's colour as the map has it; only while they are in front
+--     of the player;
+--   - the other players in the city (coop/teammap.lua): the person icon in their own colour, at
+--     the edge as well.
+--   - in the third set (below): the nearest room of each game, poker, dice, blackjack and slot
+--     machines, in the colour of its game, at the edge as well. Another room of the same game
+--     takes the marker only once it is KEEP nearer than the one marked.
 -- Under an icon: a point up or down with how many floors that is (nothing on the player's own
 -- floor) and how far it is.
+--
+-- The key (config KowloonMarkersKey, "L"), in the city: a press goes to the next set of markers,
+-- without the stalls and rented rooms -> everything -> everything and the game rooms -> ...; held for half a
+-- second it puts the markers away, and a press brings them back as they were. The set and
+-- whether they are away are kept (coop/colours.lua's preferences).
 --
 -- The widgets are stock UMG ones on the mod's layer of the player's HUD (coop/hud.lua): they
 -- go when the HUD goes. Places are looked up twice a second; the icons move every frame.
@@ -29,9 +41,18 @@ local function live() return rawget(_G, "DDSMP_LOCATE_GEN") == GEN end
 
 local Locate = { stats = { built = 0, shown = 0 } }
 
+Locate.MODES = { "people", "all", "games" }
+Locate.TITLES = { people = "KOWLOON: CLIENTS AND DEALERS", all = "KOWLOON: ALL", games = "KOWLOON: ALL + GAMBLING", off = "KOWLOON: MARKERS OFF" }
+Locate.HOLD = 0.5               -- seconds the key is held to put the markers away
+Locate.KEEP = 1500              -- a game room keeps its marker until another is this much nearer (15 m)
+Locate.GAME_UP = 40             -- a game's icon above the keeper's place (90 over the floor)
+Locate.SLOTS_UP = 130           -- a room of slot machines: its icon this far above its floor
+Locate.NOTE_SECONDS = 1.6
+
 Locate.STOREY = 300             -- a storey of the city's rooms, floor to floor (city.zone: 3 m)
-Locate.NEAR = 250               -- nearer than this, no icon
-Locate.ICON = 30                -- the icon's size, in the units the screen is laid out in (1080 high)
+Locate.NEAR = 250               -- nearer than this on the player's own floor, no icon
+Locate.SCALE = 0.8              -- the size of everything drawn (icons, points, words, spacing)
+Locate.ICON = 30 * Locate.SCALE -- the icon's size, in the units the screen is laid out in (1080 high)
 Locate.EDGE = 34                -- how far from the screen's side an icon at the edge stands
 Locate.TASKS = { x = 560, y = 320 }  -- the corner the game's task lines take (top left), kept free
 -- where a client's or dealer's marker stands above the floor they stand on (a little above the
@@ -52,11 +73,25 @@ local COLLAPSED, HIT_NOTHING = 1, 3
 -- the map's colours: the hideout's yellow, a client's green, a dealer's orange
 local COLOURS = {
     home = { R = 1.0, G = 0.78, B = 0.0, A = 1 },
+    stall = { R = 1.0, G = 0.78, B = 0.0, A = 1 },
     client = { R = 0.0, G = 0.9271, B = 0.0701, A = 1 },
     dealer = { R = 0.8125, G = 0.3161, B = 0.0, A = 1 },
     drop = { R = 0.1, G = 0.85, B = 0.1, A = 1 },
 }
-local ICONS = { home = ICON_HOME, client = ICON_PERSON, dealer = ICON_PERSON, drop = ICON_DROP }
+-- the games' colours (sRGB as written, made linear for the widgets)
+local function lin(hex)
+    local function c(i)
+        local v = tonumber(hex:sub(i, i + 1), 16) / 255
+        return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+    end
+    return { R = c(1), G = c(3), B = c(5), A = 1 }
+end
+COLOURS.poker, COLOURS.dice, COLOURS.blackjack, COLOURS.slots = lin("E2685C"), lin("E0B04A"), lin("5FD068"), lin("6FA8DC")
+local GAMES = { "poker", "dice", "blackjack", "slots" }
+local GAME_OF = { holdem = "poker", dice = "dice", blackjack = "blackjack" }     -- a keeper's trade -> its game
+local ICONS = { stall = "stall", home = ICON_HOME, client = ICON_PERSON, dealer = ICON_PERSON, drop = ICON_DROP, player = ICON_PERSON,
+    poker = "file", dice = "file", blackjack = "file", slots = "file" }
+local function sc(v) return v * Locate.SCALE end
 local CATEGORY_PERSON, CATEGORY_DROP = 3, 5
 local WHITE = { R = 0.95, G = 0.95, B = 0.95, A = 1 }
 local BLACK = { R = 0.02, G = 0.02, B = 0.02, A = 1 }
@@ -67,10 +102,79 @@ end
 
 ---------------------------------------------------------------- what to show
 
-local targets = {}              -- { kind = home|client|dealer, x, y, z (the icon), floor (z of its floor), edge }
+local targets = {}              -- { kind = stall|home|client|dealer|drop|player|<game>, x, y, z (the icon), floor (z of its floor), edge }
 local camHalf = nil
 
 local function kstall() local K = package.loaded["coop.kstall"] return type(K) == "table" and K or nil end
+
+---------------------------------------------------------------- the set of markers
+
+local Colours = require("coop.colours")
+
+function Locate.mode()
+    local m = Colours.pref("kowloonMarks")
+    for _, known in ipairs(Locate.MODES) do if m == known then return m end end
+    return "all"
+end
+function Locate.away() return Colours.pref("kowloonMarksOff") == true end
+
+-- The game rooms of the city: { poker = { {x, y, floor, key} ... }, ... }, read again now and
+-- then (the keepers' trades are known once coop/kshop.lua has the city's places, the slot rooms
+-- once the city is built).
+local rooms, roomsAt, roomsN = nil, -100, -1
+local held = {}                 -- game -> the room marked now
+
+local function gameRooms()
+    local now = os.clock()
+    if rooms and now - roomsAt < 5 then return rooms end
+    roomsAt = now
+    local out = { poker = {}, dice = {}, blackjack = {}, slots = {} }
+    local KShop = package.loaded["coop.kshop"]
+    if type(KShop) == "table" and KShop.places and KShop.tradeOf then
+        pcall(function()
+            for _, pl in ipairs(KShop.places() or {}) do
+                local g = GAME_OF[KShop.tradeOf(pl)]
+                if g then
+                    local list = out[g]
+                    list[#list + 1] = { x = pl.x, y = pl.y, z = pl.z + Locate.GAME_UP, floor = pl.z - 90, key = "p" .. pl.key }
+                end
+            end
+        end)
+    end
+    pcall(function()
+        for _, e in ipairs(Kowloon.venues("slots_") or {}) do
+            local v = e.v
+            out.slots[#out.slots + 1] = { x = v.x, y = v.y, z = v.floor + Locate.SLOTS_UP, floor = v.floor, key = "s" .. e.n }
+        end
+    end)
+    local n = #out.poker + #out.dice + #out.blackjack + #out.slots
+    if n ~= roomsN then
+        roomsN = n
+        log("Locate: game rooms: poker %d, dice %d, blackjack %d, slots %d", #out.poker, #out.dice, #out.blackjack, #out.slots)
+    end
+    rooms = out
+    return out
+end
+
+-- The room of each game to mark: the nearest, but the one marked stays while it is no more than
+-- KEEP further than the nearest.
+local function nearestRooms(here, out)
+    local all = gameRooms()
+    for _, g in ipairs(GAMES) do
+        local best, bestD, keep, keepD = nil, math.huge, nil, nil
+        for _, r in ipairs(all[g]) do
+            local d = math.sqrt((r.x - here.X) ^ 2 + (r.y - here.Y) ^ 2 + (r.z - here.Z) ^ 2)
+            if d < bestD then best, bestD = r, d end
+            if held[g] == r.key then keep, keepD = r, d end
+        end
+        local pick = best
+        if keep and keepD <= bestD + Locate.KEEP then pick = keep end
+        held[g] = pick and pick.key or nil
+        if pick then
+            out[#out + 1] = { kind = g, x = pick.x, y = pick.y, z = pick.z, floor = pick.floor, edge = true }
+        end
+    end
+end
 
 local function gather()
     local out = {}
@@ -78,25 +182,30 @@ local function gather()
     if not player or not Kowloon.inWorld() then return out end
     local here = player:K2_GetActorLocation()
     if not Kowloon.holds(here.X, here.Y) then return out end
+    local mode = Locate.mode()
+    local people = mode == "people"
     -- the stalls
     local K = kstall()
-    if K and K.stalls then
+    if not people and K and K.stalls then
         local all = {}
         pcall(function() all = K.stalls() or {} end)
         for _, s in pairs(all) do
             if type(s) == "table" then
                 local x, y, z = s.sx or s.x, s.sy or s.y, s.sz or s.z
                 if tonumber(x) and tonumber(y) and tonumber(z) then
-                    out[#out + 1] = { kind = "home", x = x, y = y, z = z + 40, floor = z - Locate.STALL_UP, edge = true }
+                    out[#out + 1] = { kind = "stall", x = x, y = y, z = z + 40, floor = z - Locate.STALL_UP, edge = true }
                 end
             end
         end
     end
     -- the rented rooms
-    for _, r in ipairs(Kowloon.rented()) do
+    for _, r in ipairs(people and {} or Kowloon.rented()) do
         out[#out + 1] = { kind = "home", x = r.x, y = r.y, z = r.z, floor = r.floor, edge = true }
     end
     -- dead drops, clients and dealers in the city (one icon for markers at the same place)
+    local marked = nil
+    local Marks = package.loaded["coop.marks"]
+    if type(Marks) == "table" and Marks.colourByName then pcall(function() marked = Marks.colourByName() end) end
     local seen = {}
     for _, a in ipairs(Core.actors(MARKER) or {}) do
         pcall(function()
@@ -117,16 +226,35 @@ local function gather()
             if kind == "drop" then
                 out[#out + 1] = { kind = kind, x = l.X, y = l.Y, z = l.Z + 60, floor = l.Z - Locate.DROP_UP, edge = true }
             else
-                out[#out + 1] = { kind = kind, x = l.X, y = l.Y, z = l.Z + 70, floor = l.Z - Locate.PERSON_UP }
+                local name = a.MarkerName:ToString()
+                if name:sub(-#DEALER_WORDS) == DEALER_WORDS then name = name:sub(1, -#DEALER_WORDS - 1) end
+                local colour = marked and marked[name] or nil
+                out[#out + 1] = { kind = kind, x = l.X, y = l.Y, z = l.Z + 70, floor = l.Z - Locate.PERSON_UP, colour = colour }
             end
         end)
     end
+    -- the other players
+    local Team = package.loaded["coop.teammap"]
+    if type(Team) == "table" and type(Team.markers) == "table" and Team.colourOf then
+        for id, a in pairs(Team.markers) do
+            pcall(function()
+                if not Core.alive(a) then return end
+                local l = a:K2_GetActorLocation()
+                if not Kowloon.zoneAt(l.X, l.Y) then return end
+                local colour = Team.colourOf(id)
+                out[#out + 1] = { kind = "player", x = l.X, y = l.Y, z = l.Z + 70, floor = l.Z - Locate.PERSON_UP, edge = true, colour = colour }
+            end)
+        end
+    end
+    -- the nearest room of each game
+    if mode == "games" then nearestRooms(here, out) else held = {} end
     return out
 end
 
 ---------------------------------------------------------------- the widgets
 
-local W = { hud = nil, pool = {}, tex = {} }
+local W = { hud = nil, pool = {}, tex = {}, note = nil }
+local gameIcon
 
 local function asset(path)
     local o = StaticFindObject(path)
@@ -166,6 +294,22 @@ local function triangle(player)
     end)
     if not ok then log("Locate: the point could not be drawn: %s", tostring(e)) end
     return W.tri
+end
+
+-- The games' icons: the mod's own pictures (assets/kowloon/game_<game>.png), white, tinted.
+gameIcon = function(player, game)
+    local t = W.tex[game]
+    if t and valid(t) then return t end
+    local ok, made = pcall(function()
+        local KRL = rendering()
+        return KRL:ImportFileAsTexture2D(player, Core.MOD_DIR .. "/assets/kowloon/game_" .. game .. ".png")
+    end)
+    if ok and valid(made) then
+        W.tex[game] = made
+        return made
+    end
+    log("Locate: the icon of %s could not be read: %s", game, tostring(made))
+    return asset(ICON_HOME)
 end
 
 local function new(tree, kind) return StaticConstructObject(StaticFindObject("/Script/UMG." .. kind), tree) end
@@ -214,10 +358,10 @@ local function makeOne(player, st)
     local m = {}
     m.icon, m.iconSlot = image(tree, layer, nil, Locate.ICON)
     local tri = triangle(player)
-    m.up, m.upSlot = image(tree, layer, tri, 16)
-    m.side, m.sideSlot = image(tree, layer, tri, 24)
-    m.floors, m.floorsSlot = label(tree, layer, font, 17, 0)
-    m.dist, m.distSlot = label(tree, layer, font, 13, 0.5)
+    m.up, m.upSlot = image(tree, layer, tri, sc(16))
+    m.side, m.sideSlot = image(tree, layer, tri, sc(24))
+    m.floors, m.floorsSlot = label(tree, layer, font, math.floor(sc(17) + 0.5), 0)
+    m.dist, m.distSlot = label(tree, layer, font, math.floor(sc(13) + 0.5), 0.5)
     m.all = { m.icon, m.up, m.side, m.floors, m.dist }
     m.shown, m.texts = false, {}
     Locate.stats.built = Locate.stats.built + 1
@@ -292,7 +436,47 @@ local function busy(player)
     return busyNow
 end
 
+-- The set just picked with the key, a moment at the top of the screen.
+local note = nil                -- { text, till }
+local function drawNote(st)
+    local n = W.note
+    if n and (not valid(n.w) or n.hud ~= W.hud) then n, W.note = nil, nil end
+    if not note then
+        if n and n.shown then
+            pcall(function() n.w:SetVisibility(COLLAPSED) end)
+            n.shown = false
+        end
+        return
+    end
+    if os.clock() > note.till then
+        note = nil
+        return drawNote(st)
+    end
+    if not n then
+        local tb, slot = label(st.tree, st.layer, st.font, math.floor(sc(20) + 0.5), 0.5)
+        slot:SetAnchors({ Minimum = { X = 0.5, Y = 0 }, Maximum = { X = 0.5, Y = 0 } })
+        slot:SetPosition({ X = 0, Y = 120 })
+        n = { w = tb, hud = W.hud }
+        W.note = n
+    end
+    if n.text ~= note.text then
+        n.text = note.text
+        n.w:SetText(FText(note.text))
+    end
+    if not n.shown then
+        n.w:SetVisibility(HIT_NOTHING)
+        n.shown = true
+    end
+end
+
 local function frame()
+    if note or W.note then
+        local st = Hud.state()
+        if st and valid(st.layer) then
+            if W.hud ~= st.address then W.hud, W.pool, W.tri, W.note = st.address, {}, nil, nil end
+            pcall(drawNote, st)
+        end
+    end
     if #targets == 0 then
         hideAll()
         return
@@ -305,7 +489,7 @@ local function frame()
     end
     local st = Hud.state()
     if not st or not valid(st.layer) then return end
-    if W.hud ~= st.address then W.hud, W.pool, W.tri = st.address, {}, nil end
+    if W.hud ~= st.address then W.hud, W.pool, W.tri, W.note = st.address, {}, nil, nil end
     local pc = player:GetController()
     if not valid(pc) then return end
     local w, h = {}, {}
@@ -324,7 +508,9 @@ local function frame()
     for _, t in ipairs(targets) do
         local d = { t.x - cam.x, t.y - cam.y, t.z - cam.z }
         local far = math.sqrt((t.x - me.X) ^ 2 + (t.y - me.Y) ^ 2 + (t.z - me.Z) ^ 2)
-        if far >= Locate.NEAR then
+        -- (near by on another floor it is still shown: it is not in sight)
+        local otherFloor = math.floor((t.floor - feet) / Locate.STOREY + 0.5) ~= 0
+        if far >= Locate.NEAR or otherFloor then
             local ahead = dot(d, fwd)
             local sx, sy, onScreen = nil, nil, false
             if ahead > 10 then
@@ -356,7 +542,7 @@ local function frame()
                         dx = across < 0 and -1 or 1
                         dy = math.max(-0.6, math.min(0.6, -dot(d, up) / length))
                     end
-                    local left, top = Locate.EDGE + 22, 70
+                    local left, top = Locate.EDGE + sc(22), 70
                     local halfW, halfH = uw / 2 - left, (uh - 150 - top) / 2
                     local cy = top + halfH
                     local k = math.min(halfW / math.max(math.abs(dx), 0.001), halfH / math.max(math.abs(dy), 0.001))
@@ -373,21 +559,35 @@ local function frame()
                     for _ = 1, 8 do
                         local hit = false
                         for _, q in ipairs(placed) do
-                            if math.abs(q[1] - sx) < 64 and math.abs(q[2] - sy) < 70 then hit = true break end
+                            if math.abs(q[1] - sx) < sc(64) and math.abs(q[2] - sy) < sc(70) then hit = true break end
                         end
                         if not hit then break end
-                        if onSide then sy = sy + 72 else sx = sx + (sx < uw / 2 and 66 or -66) end
+                        if onSide then sy = sy + sc(72) else sx = sx + (sx < uw / 2 and sc(66) or -sc(66)) end
                     end
                     placed[#placed + 1] = { sx, sy }
                 elseif sy then
                     sy = math.max(20, math.min(uh - 90, sy))
                 end
                 -- the icon
-                local colour = COLOURS[t.kind]
-                if m.kind ~= t.kind then
-                    m.kind = t.kind
-                    local tex = asset(ICONS[t.kind])
-                    pcall(function() m.icon:SetBrushFromTexture(tex, false) end)
+                -- (any colour: a player's, a marked client's; else the map's for its kind)
+                local colour = t.colour or COLOURS[t.kind] or WHITE
+                local look = string.format("%s %.3f %.3f %.3f %.3f", t.kind, colour.R, colour.G, colour.B, colour.A or 1)
+                if m.look ~= look then
+                    if m.kind ~= t.kind then
+                        m.kind = t.kind
+                        -- (the stalls' icon is the mod's own picture)
+                        local tex = nil
+                        if t.kind == "stall" then
+                            local K = kstall()
+                            pcall(function() tex = K.icon() end)
+                        elseif ICONS[t.kind] == "file" then
+                            tex = gameIcon(player, t.kind)
+                        else
+                            tex = asset(ICONS[t.kind])
+                        end
+                        pcall(function() m.icon:SetBrushFromTexture(tex, false) end)
+                    end
+                    m.look = look
                     m.icon:SetColorAndOpacity(colour)
                 end
                 at(m.iconSlot, sx, sy)
@@ -396,8 +596,8 @@ local function frame()
                 -- words under it)
                 if pointAngle then
                     local r = math.rad(pointAngle)
-                    local px, py = sx + math.cos(r) * 30, sy + math.sin(r) * 30
-                    if pointAngle > 45 and pointAngle < 135 then px, py = sx + (math.cos(r) >= 0 and 30 or -30), sy + 8 end
+                    local px, py = sx + math.cos(r) * sc(30), sy + math.sin(r) * sc(30)
+                    if pointAngle > 45 and pointAngle < 135 then px, py = sx + (math.cos(r) >= 0 and sc(30) or -sc(30)), sy + sc(8) end
                     at(m.sideSlot, px, py)
                     local rounded = math.floor(pointAngle / 3 + 0.5) * 3
                     if m.sideAngle ~= rounded then
@@ -412,16 +612,16 @@ local function frame()
                 if floors ~= 0 then
                     local s = tostring(math.abs(floors))
                     setText(m, "floors", s)
-                    local textW = #s * 9
-                    local x0 = sx - (17 + textW) / 2
-                    at(m.upSlot, x0 + 7, below + 10)
-                    at(m.floorsSlot, x0 + 17, below)
+                    local textW = #s * sc(9)
+                    local x0 = sx - (sc(17) + textW) / 2
+                    at(m.upSlot, x0 + sc(7), below + sc(10))
+                    at(m.floorsSlot, x0 + sc(17), below)
                     local angle = floors > 0 and -90 or 90
                     if m.upAngle ~= angle then
                         m.upAngle = angle
                         turn(m.up, angle)
                     end
-                    below = below + 20
+                    below = below + sc(20)
                 end
                 show(m.up, floors ~= 0, m)
                 show(m.floors, floors ~= 0, m)
@@ -438,8 +638,8 @@ end
 
 Core.every(0.5, function()
     if not live() then return end
-    if not on() then
-        targets = {}
+    if not on() or Locate.away() then
+        targets, held = {}, {}
         return
     end
     local ok, list = pcall(gather)
@@ -461,6 +661,107 @@ if LoopInGameThreadWithDelay then
     end)
 end
 
+---------------------------------------------------------------- the key
+
+local function KEY() return tostring(Core.config.KowloonMarkersKey or "L"):upper() end
+local press = nil               -- { at } while the key is down and nothing has been done with it
+local spent = false             -- the hold has done its work: nothing until the key is up
+
+local function say(text) note = { text = text, till = os.clock() + Locate.NOTE_SECONDS } end
+
+-- (a letter typed into the computer, a talk, the chat or one of the mod's screens is not the key)
+local function typing(player)
+    if Core.typing then return true end
+    local busyNow = false
+    pcall(function() busyNow = player.computerOpen == true or player.inDialogue == true or player.isTrading == true end)
+    local Screen = package.loaded["coop.screen"]
+    return busyNow or (type(Screen) == "table" and Screen.current ~= nil)
+end
+
+local function keyDown(player)
+    if KEY() == "NONE" then return false end
+    local down = false
+    pcall(function()
+        local Keys = require("coop.keys")
+        down = player:GetController():IsInputKeyDown({ KeyName = FName(Keys.ue(KEY())) }) == true
+    end)
+    return down
+end
+
+function Locate.next()
+    if Locate.away() then
+        Colours.setPref("kowloonMarksOff", false)
+        say(Locate.TITLES[Locate.mode()])
+        return
+    end
+    local now, mode = Locate.mode(), nil
+    for i, m in ipairs(Locate.MODES) do
+        if m == now then mode = Locate.MODES[i % #Locate.MODES + 1] end
+    end
+    Colours.setPref("kowloonMarks", mode)
+    held = {}
+    say(Locate.TITLES[mode])
+end
+
+function Locate.putAway()
+    Colours.setPref("kowloonMarksOff", true)
+    targets, held = {}, {}
+    say(Locate.TITLES.off)
+end
+
+-- A press: the mod's key events (none is missed however slow the frames are), or the key seen
+-- going down between two frames (keys the events do not get). Only in the city: elsewhere the
+-- key is left alone.
+local function pressed(name)
+    if not live() or not on() or press or spent or KEY() ~= name then return end
+    local player = World.player()
+    if not player or World.joining or typing(player) then return end
+    local inCity = false
+    pcall(function()
+        local l = player:K2_GetActorLocation()
+        inCity = Kowloon.inWorld() and Kowloon.holds(l.X, l.Y)
+    end)
+    if inCity then press = { at = os.clock() } end
+end
+
+-- (the key in config.lua, bound when the mod starts and again when MOD OPTIONS changes it)
+local bound = {}
+local function bindOwn()
+    local name = KEY()
+    if name == "NONE" or bound[name] or not Core.bindKey then return end
+    bound[name] = true
+    Core.bindKey(name, function() pressed(name) end)
+end
+pcall(bindOwn)
+
+-- (let go before HOLD: the next set; held that long: away)
+local wasDown = false
+Core.onTick(function()
+    if not live() then return end
+    pcall(bindOwn)
+    local player = World.player()
+    if not player or not on() then
+        press, spent, wasDown = nil, false, false
+        return
+    end
+    local down = keyDown(player)
+    local rising = down and not wasDown
+    wasDown = down
+    if rising then pressed(KEY()) end
+    if not press and not spent then return end
+    if spent then
+        if not down then spent = false end
+        return
+    end
+    if not down then
+        press = nil
+        Locate.next()
+    elseif os.clock() - press.at >= Locate.HOLD then
+        press, spent = nil, true
+        Locate.putAway()
+    end
+end)
+
 World.listen("stop", function()
     targets = {}
     pcall(hideAll)
@@ -468,5 +769,11 @@ end)
 World.listen("start", function() targets, camHalf, W.pool, W.hud, W.tri = {}, nil, {}, nil, nil end)
 
 function Locate.targets() return targets end
+-- The rooms of the games marked for a player at `here` (the marked ones held as in play).
+function Locate.pick(here)
+    local out = {}
+    nearestRooms(here, out)
+    return out
+end
 
 return Locate

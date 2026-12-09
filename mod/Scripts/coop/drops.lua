@@ -292,6 +292,8 @@ Core.every(2, function()
     local player = Core.player()
     if not player then return end
     local address = player:GetAddress()
+    -- (a save is being loaded in the running game: nothing is made for the old player)
+    if S.stale and S.stale.address == address and os.clock() - S.stale.at < 90 then return end
     if S.world ~= address then S = { world = address, made = {}, zones = {}, shut = {}, boxes = nil, boxesAt = 0, lookAt = 0 } end
     local ok, e = pcall(places, player)
     if not ok then log("Drops: %s", tostring(e)) end
@@ -319,5 +321,21 @@ end)
 
 Drops.state = function() return S end
 Drops.nameOf = nameOf
+
+-- A save loaded from inside the game keeps the level and replaces the player: the markers put
+-- in for the old player would stand twice (the containers are the save's: the next pass keeps
+-- one of each).
+World.listen("loading", function()
+    if not live() then return end
+    local player = Core.player()
+    if not player or player:GetAddress() ~= S.world then return end
+    local n = 0
+    for _, got in pairs(S.made or {}) do
+        pcall(function() if Core.alive(got.marker) then got.marker:K2_DestroyActor() n = n + 1 end end)
+    end
+    S = { world = S.world, made = {}, zones = {}, shut = {}, boxes = nil, boxesAt = 0, lookAt = 0,
+        stale = { address = S.world, at = os.clock() } }
+    log("Drops: a save is loaded in the running game: %d markers taken away", n)
+end)
 
 return Drops

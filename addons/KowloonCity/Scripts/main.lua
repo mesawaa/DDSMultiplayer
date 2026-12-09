@@ -212,6 +212,15 @@ local function read()
             s.gate = { X = tonumber(x), Y = tonumber(y), Z = tonumber(z), Yaw = tonumber(yaw) }
         elseif c1 == "B" then
             s.box = numbers(l:sub(3))
+        elseif c1 == "X" then
+            -- one of the game's actors put in with the city: class, where, its turn, and a mesh part of it with
+            -- another material ("-" none) and size (0 its own)
+            local cls, x, y, z, yaw, part, mat, size = l:match("^X	(%S+)	(%S+)	(%S+)	(%S+)	(%S+)	(%S+)	(%S+)	(%S+)")
+            if cls then
+                s.actors = s.actors or {}
+                s.actors[#s.actors + 1] = { cls = cls, x = tonumber(x), y = tonumber(y), z = tonumber(z), yaw = tonumber(yaw), part = part,
+                                            mat = mat ~= "-" and mat or nil, size = tonumber(size) or 0 }
+            end
         elseif c1 == "K" then
             s.dkinds[#s.dkinds + 1] = numbers(l:sub(3))
         elseif c1 == "D" then
@@ -288,14 +297,16 @@ local function unload(live)
 end
 
 local walkmap = nil    -- the ways people walk (city.walk), read when first wanted
-local doorsOff, musicOff, portOff, lootOff
+-- (what takes each part out of the world; one table, as the main chunk is at Lua's limit of 200 locals)
+local OFF = {}
 
 local function drop()
     local s = st
-    doorsOff()
-    musicOff()
-    portOff()
-    lootOff()
+    OFF.doors()
+    OFF.music()
+    OFF.port()
+    OFF.loot()
+    OFF.tags()
     st = nil
     file = nil      -- read again next time: the file may be a newer one
     walkmap = nil
@@ -595,6 +606,60 @@ local function sprayed(world, l, live)
         if t then d:CreateDynamicMaterialInstance():SetTextureParameterValue(FName("Diffuse"), t) end
     end
     live.actors[#live.actors + 1] = a
+end
+
+-- Graffiti put on the walls with DDS Scout's graffiti mode: city.tags, a line a tag,
+-- Q x y z yaw halfWidth halfHeight material picture pitch roll turn (the later a line, the more on top).
+-- While tags_edit.txt is in this folder Scout is changing them and shows them itself: they are left out here.
+-- The file is looked at every two seconds and the tags are made again when it has changed.
+local tags = { live = {}, text = nil, at = 0, depth = 10 }
+OFF.tags = function()
+    for _, a in ipairs(tags.live) do kill(a) end
+    tags.live, tags.text, tags.at = {}, nil, 0
+end
+function tags.step(world)
+    local now = os.clock()
+    if now < tags.at then return end
+    tags.at = now + 2
+    if exists(DIR .. "/tags_edit.txt") then
+        if tags.text then
+            OFF.tags()
+            tags.at = now + 2
+        end
+        return
+    end
+    local f = io.open(DIR .. "/city.tags", "r")
+    local text = f and f:read("a") or ""
+    if f then f:close() end
+    if text == tags.text then return end
+    for _, a in ipairs(tags.live) do kill(a) end
+    tags.live, tags.text = {}, text
+    DA = DA or StaticFindObject("/Script/Engine.DecalActor")
+    local n, missing = 0, 0
+    for line in text:gmatch("[^\r\n]+") do
+        local x, y, z, yaw, hw, hh, mat, tex, rest = line:match("^Q (%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+) (%S+)%s*(.*)$")
+        if x then
+            local m = obj(mat)
+            if m then
+                local pitch, roll = rest:match("^(%S+) (%S+)")
+                local a = mine(world:SpawnActor(DA, { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) }, { Pitch = 0, Yaw = 0, Roll = 0 }))
+                tags.live[#tags.live + 1] = a
+                local d = a.Decal
+                d:K2_SetWorldRotation({ Pitch = tonumber(pitch) or 0, Yaw = tonumber(yaw), Roll = tonumber(roll) or 90 }, false, {}, true)
+                d.DecalSize = { X = tags.depth, Y = tonumber(hh), Z = tonumber(hw) }
+                d:SetDecalMaterial(m)
+                if tex ~= "-" then
+                    local t = obj(tex)
+                    if t then d:CreateDynamicMaterialInstance():SetTextureParameterValue(FName("Diffuse"), t) end
+                end
+                n = n + 1
+                pcall(function() d:SetSortOrder(n) end)
+            else
+                missing = missing + 1
+            end
+        end
+    end
+    if n + missing > 0 then log("graffiti from city.tags: %d on the walls%s", n, missing > 0 and string.format(", %d of materials not found", missing) or "") end
 end
 
 -- builds a group from where it stopped; true when all of it is in
@@ -1658,7 +1723,7 @@ local DOOR_OPEN, DOOR_HOLD = 90, 2.5          -- how far open it turns (from whe
 local DOOR_STOP = 42                          -- how near the middle of a shut leaf the player's middle comes
 local doors = { live = {}, lookAt = 0, made = 0, swings = 0 }
 
-doorsOff = function()
+OFF.doors = function()
     for _, d in ipairs(doors.live) do kill(d.actor) d.actor = nil d.ang = d.rest end
     doors = { live = {}, lookAt = 0, made = doors.made, swings = doors.swings }
 end
@@ -1927,7 +1992,7 @@ local MUSIC = { id = "PLAYLIST-KOWLOON", from = "PLAYLIST-EASTOLD", field = "Pla
     table = "/Game/DataTables/PlaylistDatabase.PlaylistDatabase", class = "/Game/Audio/Music/MuzykaOtoczenia/musicAreaPlaylist.musicAreaPlaylist_C" }
 local music = { at = 0 }
 
-musicOff = function()
+OFF.music = function()
     if music.actor then
         pcall(function() if ok(music.actor) then music.actor:endMusic() end end)
         pcall(function() if ok(music.speaker) then music.speaker.AudioComponent:Stop() end end)
@@ -2020,7 +2085,7 @@ local function musicStep(p)
     if now - music.at < 2 then return end
     music.at = now
     if quiet() then
-        if music.actor then musicOff() music.at = now end
+        if music.actor then OFF.music() music.at = now end
         return
     end
     local at = p:K2_GetActorLocation()
@@ -2306,12 +2371,25 @@ end
 -- (its wall, which searches who walks through, and its officer):
 --   the street that ends at the old wall north-west of the docks: the wall's pieces there are taken out of sight
 --     (city.kw has them again with an opening, and the street going on through it);
---   the docks: their north gate stands open, and the unseen wall across the yard is off.
+--   the docks: their north gate stands open, and the unseen wall across the yard is off;
+--   the old harbour east of the docks: the unseen walls along its old shore and across it are off (city.kw has a
+--     quay over it, one floor from the docks to its east end).
+-- And the bank south of the city is levelled: the map's two ground pieces under it (picture and collision) are out
+-- of the world, and with them the trees, the rock and the grass that stood on it; city.kw has the ground and the
+-- wall out to their edges.
 -- All of it is put back when the city goes out. Nothing of it is in a save.
 local LEVEL = "/Game/Levels/theCity.theCity:PersistentLevel."
 local PORT = {
-    hide = { "theGreatWallQuad11", "theGreatWallPilar15", "theGreatWallDouble10" },
-    open = { "BlockingVolume_1" },
+    hide = { "theGreatWallQuad11", "theGreatWallPilar15", "theGreatWallDouble10",
+             "Tree_a2_83", "Tree_bg_dd13_89", "Tree_bg_dd15_95", "SM_Wall_Rock_Set_120", "SM_Gladetree16",
+             "SM_Gladetree15_98" },
+    land = { "Landscape_0.LandscapeComponent_29", "Landscape_0.LandscapeComponent_36",
+             "Landscape_0.LandscapeHeightfieldCollisionComponent_36", "Landscape_0.LandscapeHeightfieldCollisionComponent_42" },
+    -- the map's grass round the city that would hang in the air or grow through its street: instances of theCity's
+    -- foliage parts, listed in city.grass (grass.py); each is checked to stand in the box before it goes
+    grass = { box = { -60000, -8000, -40000, 40000 }, parts = nil },
+    open = { "BlockingVolume_1", "BlockingVolume13", "BlockingVolume14", "BlockingVolume15", "BlockingVolume17",
+             "BlockingVolume18", "BlockingVolume19" },
     gate = { name = "docksGateWing_15", by = -600 },
     wall = "/Game/WorldControlers/wallCheckpoint.wallCheckpoint_C",
     officer = "/Game/Skeletal/NPC/Policeman/PM_CheckpointGuard.PM_CheckpointGuard_C",
@@ -2324,6 +2402,108 @@ local port = { on = false, made = {} }
 local function levelActor(name)
     local a = StaticFindObject(LEVEL .. name)
     return ok(a) and a or nil
+end
+
+-- one of PORT.open: by its path, else among the map's blocking volumes by its name
+local function openActor(name)
+    local a = levelActor(name)
+    if a then return a end
+    for _, v in ipairs(FindAllOf("BlockingVolume") or {}) do
+        local hit = false
+        pcall(function() hit = v:GetFName():ToString() == name end)
+        if hit and ok(v) then return v end
+    end
+    return nil
+end
+
+-- the bank's ground pieces and grass out (true) or back; a theCity loaded again brings them back, so portStep looks
+-- every 2 s while the city is in
+-- city.grass: lines of a foliage part's name and its instance numbers (read once)
+PORT.grassParts = function()
+    local g = PORT.grass
+    if g.parts then return g.parts end
+    g.parts = {}
+    local f = io.open(DIR .. "/city.grass", "r")
+    if not f then log("no city.grass: the map's grass round the city stays") return g.parts end
+    local n = 0
+    for line in f:lines() do
+        if line:sub(1, 1) ~= "#" then
+            local name, rest = line:match("^(%S+)%s+(.*)$")
+            if name then
+                local ids = {}
+                for v in rest:gmatch("%d+") do ids[#ids + 1] = tonumber(v) end
+                g.parts[#g.parts + 1] = { name = name, ids = ids }
+                n = n + #ids
+            end
+        end
+    end
+    f:close()
+    log("city.grass: %d instances in %d parts", n, #g.parts)
+    return g.parts
+end
+
+PORT.levelLand = function(out)
+    local n = 0
+    for _, name in ipairs(PORT.land) do
+        local c = levelActor(name)
+        if c then
+            pcall(function()
+                if name:find("Collision", 1, true) then
+                    c:SetCollisionEnabled(out and 0 or 3)
+                else
+                    c:SetVisibility(not out, false)
+                    c:SetHiddenInGame(out, false)
+                end
+            end)
+            n = n + 1
+        end
+    end
+    local g = PORT.grass
+    local moved = 0
+    local b = g.box
+    for _, gp in ipairs(PORT.grassParts()) do
+        local part = levelActor("InstancedFoliageActor_0." .. gp.name)
+        if part then
+            local last = nil
+            for _, i in ipairs(gp.ids) do
+                pcall(function()
+                    local key = gp.name .. "/" .. i
+                    local t = {}
+                    part:GetInstanceTransform(i, t, true)
+                    local at, q = t.Translation, t.Rotation
+                    local to
+                    if out then
+                        if not (at.X > b[1] and at.X < b[2] and at.Y > b[3] and at.Y < b[4]) or t.Scale3D.X == 0 then return end
+                        g.kept = g.kept or {}
+                        g.kept[key] = { X = t.Scale3D.X, Y = t.Scale3D.Y, Z = t.Scale3D.Z }
+                        to = { X = 0, Y = 0, Z = 0 }
+                    elseif g.kept and g.kept[key] then
+                        to = g.kept[key]
+                    else
+                        return
+                    end
+                    -- (the part is drawn anew once, at its last change)
+                    part:UpdateInstanceTransform(i, { Rotation = { X = q.X, Y = q.Y, Z = q.Z, W = q.W }, Translation = { X = at.X, Y = at.Y, Z = at.Z },
+                        Scale3D = to }, true, false, true)
+                    last = i
+                    moved = moved + 1
+                end)
+            end
+            if last then
+                pcall(function()
+                    local t = {}
+                    part:GetInstanceTransform(last, t, true)
+                    local at, q, k = t.Translation, t.Rotation, t.Scale3D
+                    part:UpdateInstanceTransform(last, { Rotation = { X = q.X, Y = q.Y, Z = q.Z, W = q.W }, Translation = { X = at.X, Y = at.Y, Z = at.Z },
+                        Scale3D = { X = k.X, Y = k.Y, Z = k.Z } }, true, true, true)
+                end)
+            end
+        end
+    end
+    if not out then g.kept = nil end
+    -- (what the look-again compares: the first ground piece, and whether its picture is on)
+    PORT.landAt = out and levelActor(PORT.land[1]) or nil
+    return n, moved
 end
 
 -- what the game would write into a save of an actor made here is taken off it
@@ -2345,7 +2525,7 @@ local function portOn(world)
         end
     end
     for _, name in ipairs(PORT.open) do
-        local a = levelActor(name)
+        local a = openActor(name)
         if a then pcall(function() a:SetActorEnableCollision(false) end) n = n + 1 end
     end
     local g = levelActor(PORT.gate.name)
@@ -2381,12 +2561,73 @@ local function portOn(world)
             end)
         end
     end
+    -- the city file's actors (searchable bins): nothing of them goes into a save
+    local made = 0
+    local cf = read()
+    for _, x in ipairs(cf and cf.actors or {}) do
+        pcall(function()
+            local cls = obj(x.cls)
+            if not cls then return end
+            local a = world:SpawnActor(cls, { X = x.x, Y = x.y, Z = x.z }, { Pitch = 0, Yaw = x.yaw, Roll = 0 })
+            if not ok(a) then return end
+            a:K2_SetActorLocationAndRotation({ X = x.x, Y = x.y, Z = x.z }, { Pitch = 0, Yaw = x.yaw, Roll = 0 }, false, {}, true)
+            unsaved(a)
+            local c = nil
+            pcall(function() c = a[x.part] end)
+            if c and ok(c) then
+                if x.mat then
+                    local m = obj(x.mat)
+                    if m then pcall(function() c:SetMaterial(0, m) end) end
+                end
+                if x.size > 0 then pcall(function() c:SetRelativeScale3D({ X = x.size, Y = x.size, Z = x.size }) end) end
+            end
+            port.made[#port.made + 1] = { a = a, addr = addressOf(a), path = x.cls }
+            made = made + 1
+        end)
+    end
+    local t0 = os.clock()
+    local ln, lg = PORT.levelLand(true)
+    port.landLook = os.clock() + 2
     port.checkAt = os.clock() + 4
-    log("the ways in: %d of the map's pieces changed, %d checkpoints", n, posts)
+    log("the ways in: %d of the map's pieces changed, %d checkpoints, %d actors of the city file; the bank: %d ground pieces, %d grass out (%.0f ms)",
+        n, posts, made, ln, lg, (os.clock() - t0) * 1000)
 end
 
 -- a checkpoint looks at the game's state a moment after it appears; one that has not opened by itself is opened
 local function portStep()
+    if port.on and port.landLook and os.clock() >= port.landLook then
+        port.landLook = os.clock() + 2
+        local c = levelActor(PORT.land[1])
+        local back = false
+        if c then pcall(function() back = c:IsVisible() end) end
+        if not back then
+            -- (the grass comes back a while after the ground does)
+            local gp, g = PORT.grassParts()[1], PORT.grass
+            local part = gp and levelActor("InstancedFoliageActor_0." .. gp.name)
+            if part then
+                pcall(function()
+                    local t = {}
+                    part:GetInstanceTransform(gp.ids[1], t, true)
+                    local at = t.Translation
+                    back = t.Scale3D.X ~= 0 and at.X > g.box[1] and at.X < g.box[2] and at.Y > g.box[3] and at.Y < g.box[4]
+                end)
+            end
+        end
+        if back then
+            -- (theCity was loaded again: its pieces are new ones, shown)
+            for _, name in ipairs(PORT.hide) do
+                local a = levelActor(name)
+                if a then pcall(function() a:SetActorHiddenInGame(true) a:SetActorEnableCollision(false) end) end
+            end
+            for _, name in ipairs(PORT.open) do
+                local a = openActor(name)
+                if a then pcall(function() a:SetActorEnableCollision(false) end) end
+            end
+            PORT.grass.kept = nil
+            local ln, lg = PORT.levelLand(true)
+            log("the bank: the map's ground came back; %d ground pieces, %d grass out again", ln, lg)
+        end
+    end
     if not port.on or not port.checkAt or os.clock() < port.checkAt then return end
     port.checkAt = nil
     local p = player()
@@ -2402,7 +2643,7 @@ local function portStep()
     end
 end
 
-portOff = function()
+OFF.port = function()
     if not port.on then return end
     port.on = false
     local p = player()
@@ -2415,8 +2656,10 @@ portOff = function()
         local a = levelActor(name)
         if a then pcall(function() a:SetActorHiddenInGame(false) a:SetActorEnableCollision(true) end) end
     end
+    PORT.levelLand(false)
+    port.landLook = nil
     for _, name in ipairs(PORT.open) do
-        local a = levelActor(name)
+        local a = openActor(name)
         if a then pcall(function() a:SetActorEnableCollision(true) end) end
     end
     local g = levelActor(PORT.gate.name)
@@ -2581,7 +2824,7 @@ local function lootKill(sp, has)
     sp.actor, sp.addr = nil, nil
 end
 
-lootOff = function()
+OFF.loot = function()
     local has = lootThere(player())
     for _, sp in ipairs(loot.live) do lootKill(sp, has) end
     loot = { live = {}, at = 0, made = loot.made, taken = loot.taken, hooked = loot.hooked }
@@ -2687,6 +2930,50 @@ local function took(name, c0)
     return now
 end
 
+-- After a load the player stands where the save put them, and in the city that is often a floor the city has
+-- not built yet: they would fall through to the bottom of the map. In a new world, inside the city, the player is
+-- held where they are (a move of the game's own, the save putting them in place, is followed) until there is
+-- something under their feet, or CATCH_MOST seconds at most.
+seen.catch = { most = 60, on = nil }
+function seen.catch.step(p)
+    local catch = seen.catch
+    local c = catch.on
+    if not c then return end
+    local cm = p.CharacterMovement
+    local at = p:K2_GetActorLocation()
+    local now = os.clock()
+    if not c.anchor then
+        if not inBox(at, 300) then catch.on = nil return end
+        c.anchor, c.t0 = { X = at.X, Y = at.Y, Z = at.Z }, now
+        pcall(function() cm:SetMovementMode(0, 0) end)
+        log("held after the load at %.0f %.0f %.0f until there is a floor", at.X, at.Y, at.Z)
+    end
+    local a = c.anchor
+    local dx, dy = at.X - a.X, at.Y - a.Y
+    if dx * dx + dy * dy > 300 * 300 or at.Z > a.Z + 100 then
+        c.anchor = { X = at.X, Y = at.Y, Z = at.Z }
+        a = c.anchor
+        if not inBox(at, 300) then
+            pcall(function() cm:SetMovementMode(1, 0) end)
+            catch.on = nil
+            log("let go: put outside the city")
+            return
+        end
+    elseif at.Z < a.Z - 20 then
+        pcall(function() p:K2_SetActorLocation(a, false, {}, true) end)
+    end
+    pcall(function() if cm.MovementMode ~= 0 then cm:SetMovementMode(0, 0) end end)
+    local hit, floor = {}, false
+    pcall(function()
+        floor = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"):LineTraceSingle(p, { X = a.X, Y = a.Y, Z = a.Z }, { X = a.X, Y = a.Y, Z = a.Z - 250 }, 0, false, {}, 0, hit, true, {}, {}, 0)
+    end)
+    if (floor and now - c.t0 > 0.5) or now - c.t0 > catch.most then
+        pcall(function() cm:SetMovementMode(1, 0) end)
+        catch.on = nil
+        log("let go after %.1f s (%s)", now - c.t0, floor and "a floor under the feet" or "waited long enough")
+    end
+end
+
 local function step()
     cost.n = cost.n + 1
     local c00 = os.clock()
@@ -2703,12 +2990,14 @@ local function step()
         local world = addressOf(p:GetWorld())
         local rt = nil
         pcall(function() rt = statics:GetRealTimeSeconds(p) end)
+        if seen.world == nil and world then seen.catch.on = {} end
         local why = (seen.world ~= nil and world ~= seen.world and "world") or (seen.loads ~= mapLoads and "map")
             or (rt ~= nil and seen.rt ~= nil and rt < seen.rt - 0.5 and "clock") or (st ~= nil and st.sentinel ~= nil and not ok(st.sentinel) and "mark")
         seen.world, seen.rt, seen.loads = world, rt, mapLoads
         if why then
             log("another world (%s)", why)
             forget()
+            seen.catch.on = {}
         end
     end
     c00 = took("world", c00)
@@ -2731,6 +3020,10 @@ local function step()
     if not st then start() end
     local s = file
     if not st or not s then wanted = false return end
+    if seen.catch.on and not showing then
+        local held, why = pcall(seen.catch.step, p)
+        if not held then seen.catch.on = nil log("holding after the load: %s", tostring(why)) pcall(function() p.CharacterMovement:SetMovementMode(1, 0) end) end
+    end
     local t0 = os.clock()
     local world = p:GetWorld()
     curWorld = world
@@ -2835,8 +3128,13 @@ local function step()
     if st.shellDone then
         good, e = pcall(lootStep, p)
         if not good and not loot.broken then loot.broken = true log("things to find failed: %s", tostring(e)) end
+        c00 = took("loot", c00)
+        good, e = pcall(tags.step, world)
+        if not good and not tags.broken then tags.broken = true log("graffiti of city.tags failed: %s", tostring(e)) end
+        took("graffiti", c00)
+    else
+        took("loot", c00)
     end
-    took("loot", c00)
 end
 
 forget = function()
@@ -2857,6 +3155,7 @@ forget = function()
     port = { on = false, made = {} }
     for _, c in ipairs(PORT.posts) do c.wall, c.man, c.wallAt = nil, nil, nil end
     for _, sp in ipairs(loot.live) do sp.actor, sp.addr = nil, nil end
+    tags.live, tags.text, tags.at = {}, nil, 0
     loot = { live = {}, at = 0, made = loot.made, taken = loot.taken, hooked = loot.hooked, grid = loot.grid }
     if had then log("new world: building again") end
 end
@@ -2912,6 +3211,10 @@ local function command(word)
     if word == "gate" then toGate()
     elseif word == "off" then wanted = false remember()
     elseif word == "on" then wanted = true remember()
+    elseif word == "held" then
+        -- (for tests) the city in again and the player held as after a load
+        wanted = true remember()
+        seen.catch.on = {}
     elseif word == "who" then
         -- (for tests) everybody who sits, lies or squats now: how, where, which way they look
         for _, w in ipairs(folk.list) do

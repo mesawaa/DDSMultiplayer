@@ -675,6 +675,56 @@ local function point()
 end
 Letters.point = point
 
+-- Whom the player is to see next, as a task of the story's in the organizer with its marker:
+-- the store owner once there is something to tell him, the driver once the store owner spoke
+-- of him (his own job has its own tasks). The task is done once that talk is over.
+Letters.SEE = {
+    store = { who = "store", desc = "See the store owner on the main street" },
+    driver = { who = "driver", desc = "See the driver at the depot after dark" },
+}
+local function seeWanted()
+    local r = record()
+    local at = point()
+    if at == "stick" or at == "paper" then return "store", at end
+    if at == "after" and not r.job and (tonumber(r.jobs) or 0) < 1 then return "driver", "d_offer" end
+    return nil
+end
+
+local seeMarker, seeMarkerFor = nil, nil
+local function see(player)
+    local r = record()
+    local key, at = seeWanted()
+    local s = r.see
+    if s and (s.k ~= key or s.at ~= at) then
+        done(s.task)
+        log("Letters: '%s' is done", tostring(s.td))
+        r.see, s = nil, nil
+    end
+    if key and not s then
+        local S = Letters.SEE[key]
+        local spot = nil
+        for _, who in ipairs(Bends.PEOPLE) do if who.key == S.who then spot = who end end
+        local z = 250
+        pcall(function()
+            local p = Bends.state().people[S.who]
+            if valid(p.body) then z = p.body:K2_GetActorLocation().Z end
+        end)
+        s = { k = key, at = at, tn = Letters.TASK, td = S.desc, dn = S.who, x = spot and spot.x or 0, y = spot and spot.y or 0, z = z }
+        s.task = newTask(Letters.TASK, S.desc, 0)
+        r.see = s
+        log("Letters: '%s' (task %d)", S.desc, s.task)
+    end
+    local want = s and (s.task or 0) > 0 and not Demos.taskClosed(s.task) and s.task or nil
+    if seeMarkerFor ~= want or (want and not Core.alive(seeMarker)) then
+        pcall(function() if valid(seeMarker) then seeMarker:K2_DestroyActor() end end)
+        seeMarker, seeMarkerFor = nil, want
+        if want then
+            seeMarker = Demos.makeMarker(s, s.task)
+            pcall(function() player.HUD:refreshCompass() end)
+        end
+    end
+end
+
 local function cash()
     local out = {}
     local ok = pcall(function() World.player():countAllMoney(out) end)
@@ -916,6 +966,8 @@ Core.every(2, function()
         if not ok then log("Letters: %s", tostring(e)) end
         ok, e = pcall(job, player)
         if not ok then log("Letters: the paper run: %s", tostring(e)) end
+        ok, e = pcall(see, player)
+        if not ok then log("Letters: whom to see: %s", tostring(e)) end
         tell()
     end
 end)
@@ -930,6 +982,7 @@ World.listen("loading", function()
     clear()
     markers, markersFor = {}, nil
     jobMarker, jobMarkerFor = nil, nil
+    seeMarker, seeMarkerFor = nil, nil
 end)
 
 function Letters.shutdown()
@@ -938,6 +991,7 @@ function Letters.shutdown()
     markers = {}
     if Look.takeover == Letters.takeover then Look.takeover = UNDER end
     pcall(function() if valid(jobMarker) then jobMarker:K2_DestroyActor() end end)
+    pcall(function() if valid(seeMarker) then seeMarker:K2_DestroyActor() end end)
     Demos.gate, Demos.freeShipping, Demos.onPlaced, Demos.dropFor, Demos.onPicked, Bends.gate, Bends.shown = nil, nil, nil, nil, nil, nil, nil
 end
 
