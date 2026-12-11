@@ -3,7 +3,7 @@
 # "downloaded from the internet" mark from the copied files, and checks the result.
 param([string]$Target = "", [switch]$DetectOnly)
 
-$version = "0.20.1-test11"
+$version = "0.20.1"
 $exe = "DrugDealerSimulator-Win64-Shipping.exe"
 $rel = "steamapps\common\DrugDealerSimulator\DrugDealerSimulator\Binaries\Win64"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -113,14 +113,14 @@ if (-not $same) {
         if (Test-Path -LiteralPath $old) {
             Get-ChildItem -LiteralPath $old -Force | Where-Object { $_.Name -ine "Music" -and $_.Name -ine "settings.lua" } | Remove-Item -Recurse -Force -ErrorAction Stop
         }
-        # DDS Scout: earlier test builds shipped it to build the new sector, which the co-op mod now does
+        # DDS Scout: earlier versions shipped it to build the new sector, which the co-op mod now does
         # itself. That Scout (the one with play.txt) is moved out of the Mods folder whole. A Scout without
         # play.txt was installed as the building tool and is left where it is.
         $scout = Join-Path $win64 "ue4ss\Mods\DDSScout"
         if (Test-Path -LiteralPath (Join-Path $scout "play.txt")) {
             $kept = Join-Path $win64 ("ue4ss\DDSScout-before-" + (Get-Date -Format "yyyy-MM-dd-HHmmss"))
             Move-Item -LiteralPath $scout -Destination $kept -Force -ErrorAction Stop
-            Say ("DDS Scout from an earlier test build is no longer needed. Moved to: " + $kept)
+            Say ("DDS Scout from an earlier version is no longer needed. Moved to: " + $kept)
         }
         Copy-Item -LiteralPath (Join-Path $here "dwmapi.dll") -Destination $win64 -Force -ErrorAction Stop
         & robocopy (Join-Path $here "ue4ss") (Join-Path $win64 "ue4ss") /E /NFL /NDL /NJH /NJS /NP | Out-Null

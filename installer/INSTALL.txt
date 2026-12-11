@@ -1,15 +1,13 @@
-DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.1-test11
-======================================================================
-
-A TEST BUILD: not a release. Everybody who plays together needs this zip.
+DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.1
+================================================================
 
 One install: the co-op mod with the new sector (The Bends), and Kowloon City,
 a walled city south of the port (a second mod in this zip, KowloonCity).
 
 Windows only. You need Drug Dealer Simulator on Steam, and you and the host
 must be Steam friends. Up to four can play together. Everybody must have this
-same version (v0.20.1-test11); the mod refuses to connect different versions,
-and this one does not play with any other version, 0.20.0 included.
+same version (v0.20.1); the mod refuses to connect different versions, and
+this one does not play with older versions.
 
 
 INSTALL
@@ -24,12 +22,12 @@ INSTALL
 5. Start the game from Steam.
 
 CHECK: the main menu now has a MULTIPLAYER entry below SETTINGS. Open it:
-the line under NOT IN A LOBBY starts with "Mod v0.20.1-test11".
+the line under NOT IN A LOBBY starts with "Mod v0.20.1".
 
 Updating from an older version: same steps. The installer replaces the old mod
 and keeps the songs in the mod's Music folder and what you changed in MOD
-OPTIONS (settings and keys). DDS Scout, which earlier test builds put in to
-build the new sector, is not needed any more: the installer moves it to a
+OPTIONS (settings and keys). DDS Scout, which v0.20.0 put in to build the
+new sector, is not needed any more: the installer moves it to a
 folder "DDSScout-before-<date>" inside ue4ss, where the game does not load it.
 Nothing has to be deleted by hand.
 Kowloon City's files are written over; if you took the city out of the world
@@ -41,78 +39,6 @@ market) and "Kowloon walled city". A change counts after a restart of the game. 
 choice counts for everybody. Both are on in a fresh install. If you update
 and had changed anything in MOD OPTIONS before, both start OFF: switch them
 on there and start the game again.
-
-
-IN THIS TEST BUILD: KOWLOON CITY
---------------------------------
-A walled city of 271 towers on the water south of the port, built into the
-map by the KowloonCity mod. Two ways in, each through a police checkpoint:
-the street south of La Ballena's mansion, and the depot's north gate. Inside
-the city's walls the police do not follow you.
-With the co-op mod it is three sale areas, West, Mid and East Kowloon, on
-Shady's map, with dead drops. The keeper behind the counter of every store
-sells, with other goods at other prices every day; Mid Kowloon has a
-furniture store and a drugstore. Others trade too: barbers, cloth and hair
-dyers, pawnbrokers, locksmiths, landlords, card keepers in the gambling rooms
-(blackjack and hold'em), and on the upper floors people who buy drugs.
-Near the gate on the first floor: slot machines with a guard.
-Hideouts: three whole top floors with a save point are in the game's hideout
-list. A landlord or locksmith sells keys; a key makes a room of its area and
-size yours, for everybody in the world. A few rooms are locked.
-ue4ss\Mods\KowloonCity\README.txt says the rest.
-In co-op every player needs the city, which is why it comes in this zip.
-
-New since test9: card tables in the Kowloon dens seat up to three players
-(blackjack and hold'em, say Deal to the keeper to join), a park round
-Kowloon with ball courts and a playground, the old harbour quay along the
-north wall, sounds of people, radios and megaphones in Kowloon and the
-Bends, Shady's area list shows THE BENDS and KOWLOON, a fifth hideout in
-the Bends (Flat by the swings) and the North Bends launder point. The
-Kowloon markers are in TWEAKS now, on by default: L goes through the sets
-(clients and dealers, everything, everything with the nearest gambling
-rooms), holding L hides them.
-
-New since test8: market stalls are shared in co-op (any player fills, empties
-and collects any stall; the stall keeps 40 percent), shortcuts from the street
-to the roofs near Mike's top floors (F by the well or the hatch), furniture can
-be placed in claimed rooms on the street floor, and the Bends' bushes and grass
-no longer block the way.
-
-New since test7: every player can own one market stall in each of the three
-Kowloon areas (bought from a den keeper), and Shady's KOWLOON STALLS list shows
-the stall keeper's face once you have been to the stall. EXPERIMENTAL >
-Kowloon locator: icons on the screen for stalls, rented rooms, dead drops,
-clients and dealers while you are in the city. Den keepers and the slot room
-guards stay inside their rooms, and the keepers have more different names.
-
-New since test2: all of the above but the stores and slot machines, a pawn
-shop in the Bends (Otto), a fix for a crash while saving and for a crash on
-entering the city, doors that can be shut (F), REPAIR > "Redraw Kowloon" in
-MOD OPTIONS when part of the city is missing, and EXPERIMENTAL > furniture
-carried as boxes.
-
-
-WHAT IS NEW IN 0.20
--------------------
-The Bends: a new sector east of sector B, in two areas (South Bends and North
-Bends) with clients, police, dead drops, bins, gates, an ATM, five hideouts
-(four with a save point), a pawn shop with slot machines, and a short story
-of its own that starts in South Bends' general store once North Bends is
-unlocked. The sector is built after a save has loaded or after you joined the
-host; the first time takes a little while. In co-op every player needs the
-same sector, which is why it comes with the mod.
-
-DEMOS: a dark-net market in Shady Comm, paid in PTC and delivered to dead
-drops (for a fee to the area you name). The PTC price now moves from day to
-day and the wallet shows it.
-
-Also: a man in East Oldtown who buys junk, a keyed gate between sectors, drug
-labs checked by the host, and fixes.
-
-Playing your own single-player saves with this installed: back them up first
-(%LOCALAPPDATA%\DrugDealerSimulator\Saved\SaveGames). The sector's dead drop
-boxes and hideouts are written into a save that is saved with it. As a guest
-nothing is written to your save slots.
 
 
 JOIN THE HOST

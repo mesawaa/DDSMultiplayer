@@ -519,8 +519,9 @@ local MESH_ACTOR = "/Script/Engine.StaticMeshActor"
 local function spawnLight(world, p)
     local cls = p.spot and "/Script/Engine.SpotLight" or "/Script/Engine.PointLight"
     local rot = p.spot and { Pitch = p.pitch, Yaw = p.yaw, Roll = p.roll } or { Pitch = 0, Yaw = 0, Roll = 0 }
-    local l = world:SpawnActor(StaticFindObject(cls), { X = p.x, Y = p.y, Z = p.z }, rot)
+    local l = world:SpawnActor(StaticFindObject(cls), { X = p.x, Y = p.y, Z = p.z }, { Pitch = 0, Yaw = 0, Roll = 0 })
     if not valid(l) then return nil end
+    pcall(function() l:K2_SetActorLocationAndRotation({ X = p.x, Y = p.y, Z = p.z }, rot, false, {}, true) end)
     local c = l.LightComponent
     c:SetMobility(2)
     c:SetCastShadows(false)
@@ -560,6 +561,8 @@ local function spawnActorPiece(world, p, r)
         pcall(function() o = world:SpawnActor(cls, at, rot) end)
     end
     if not valid(o) then return end
+    -- (turned again once it is in, as DDS Scout does)
+    pcall(function() o:K2_SetActorLocationAndRotation(at, rot, false, {}, true) end)
     -- (one of the game's people stands where the piece is put: left to the game he would fall)
     pcall(function()
         local mv = o.CharacterMovement
@@ -648,11 +651,13 @@ local function spawnMesh(world, p, r)
         p.missing = true
         return
     end
-    local a = world:SpawnActor(StaticFindObject(MESH_ACTOR), { X = p.x, Y = p.y, Z = p.z }, { Pitch = p.pitch, Yaw = p.yaw, Roll = p.roll })
+    -- (spawned unturned and turned after, as DDS Scout does: SpawnActor drops a pitch of +-90 and gets other pitches wrong)
+    local a = world:SpawnActor(StaticFindObject(MESH_ACTOR), { X = p.x, Y = p.y, Z = p.z }, { Pitch = 0, Yaw = 0, Roll = 0 })
     if not valid(a) then return end
     r.actor = a
     a:SetMobility(2)
     a.StaticMeshComponent:SetStaticMesh(mesh)
+    a:K2_SetActorLocationAndRotation({ X = p.x, Y = p.y, Z = p.z }, { Pitch = p.pitch, Yaw = p.yaw, Roll = p.roll }, false, {}, true)
     a:SetActorScale3D({ X = p.sx, Y = p.sy, Z = p.sz })
     applyPhys(p, a)
     applyDraw(p, a)
