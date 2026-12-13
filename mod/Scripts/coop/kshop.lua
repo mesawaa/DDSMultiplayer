@@ -1848,12 +1848,52 @@ local function dye(player, pl, o)
     pcall(function() player:chargeMoney(KShop.DYE_PRICE, false) end)
     pcall(function() KShop.sampleOff() end)
     state.hairColour = d.id
+    KShop.nextBottle("k" .. tostring(pl.key))
     pcall(Look.commit)
     KShop.stats.dyed = KShop.stats.dyed + 1
     dealt(pl)
     log("Kowloon trades: place %d dyed the player's hair %s", pl.key, d.name)
     return oneOf(math.random, { "%s. It suits you. Don't wash it today.", "%s. Not what I expected either.", "There. %s. No refunds.", "%s. You wanted to look different." })
         :format(d.name)
+end
+
+-- The bottle a hair dyer has out: the same however often it is asked for. Once it has been
+-- paid for and is in the hair he has another out (KShop.nextBottle); the next day there is
+-- a new one by itself. `who` names the dyer (a place of the city, or one of the mod's own).
+-- How many were used today is the player's own and kept (coop/colours.lua).
+
+local function bottleTurns()
+    local C = package.loaded["coop.colours"]
+    local t = C and C.pref("bottles") or nil
+    if type(t) ~= "table" or t.day ~= today() or type(t.turns) ~= "table" then t = { day = today(), turns = {} } end
+    return t
+end
+
+local function nameSeed(who)
+    local n = 0
+    for i = 1, #who do n = (n * 31 + who:byte(i)) % 1000003 end
+    return n
+end
+
+-- Returns the entry of DYES (nil: none to be had): never the colour the hair has.
+function KShop.bottle(who, hairColour)
+    who = tostring(who)
+    local order = shuffled(rng(today() * 977 + nameSeed(who) * 131), DYES)
+    local open = {}
+    for _, d in ipairs(order) do if d.id ~= hairColour then open[#open + 1] = d end end
+    if #open == 0 then return nil end
+    local turn = tonumber(bottleTurns().turns[who]) or 0
+    return open[turn % #open + 1]
+end
+
+function KShop.nextBottle(who)
+    who = tostring(who)
+    local t = bottleTurns()
+    local turns = {}
+    for k, v in pairs(t.turns) do turns[k] = v end
+    turns[who] = (tonumber(turns[who]) or 0) + 1
+    local C = package.loaded["coop.colours"]
+    if C then C.setPref("bottles", { day = t.day, turns = turns }) end
 end
 
 -- The cloth dyers' vats: a place has one colour a day; the outfit worn takes it as its main
@@ -1949,7 +1989,7 @@ Core.Hooks.add(DIALOGUE .. ":" .. EVENT, function(ctx)
     if not what then return end
     if what == "vat" then return end
     if what == "bottle" then
-        -- (the bottle he reaches for now: any colour but the one the hair has)
+        -- (the bottle he has out: any colour but the one the hair has; the same until it is used)
         local worn, state = "", nil
         pcall(function()
             local Look = package.loaded["coop.look"]
@@ -1961,10 +2001,13 @@ Core.Hooks.add(DIALOGUE .. ":" .. EVENT, function(ctx)
             say(player, "Nothing to colour up there. Grow some first.")
             return
         end
-        local choice = {}
-        for _, d in ipairs(DYES) do if d.id ~= state.hairColour then choice[#choice + 1] = d end end
-        local d = choice[math.random(#choice)]
+        local who = "k" .. tostring(pl.key)
+        local d = KShop.bottle(who, state.hairColour)
         o.bottle = d
+        if not d then
+            say(player, "The bottles are empty today.")
+            return
+        end
         say(player, string.format("This bottle is %s. $%d and it is yours.", d.name:lower(), KShop.DYE_PRICE))
         return
     end

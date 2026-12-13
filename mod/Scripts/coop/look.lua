@@ -37,6 +37,13 @@ local OUTFITS = {
     { id = "jacket_b", name = "Yellow jacket", body = "SK_ma_casual_jacket_01_b", price = 800 },
     { id = "jacket_ad", name = "Dark jacket", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_dark", price = 800 },
     { id = "jacket_bk", name = "Black jacket", body = "SK_ma_casual_jacket_01_b#MI_casual_jacket_equipmentGuy", price = 1000 },
+    -- (the Bends' general store, coop/bstore.lua: `shop = "bends"` is sold there alone, `bends = true` there as well)
+    { id = "jacket_sg", shop = "bends", name = "Blue-grey jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_bluegrey", price = 900 },
+    { id = "jacket_sr", shop = "bends", name = "Red jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_red", price = 900 },
+    { id = "jacket_sc", shop = "bends", name = "Cream jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_cream", price = 900 },
+    { id = "jacket_sn", shop = "bends", name = "Green jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_green", price = 900 },
+    { id = "jacket_sp", shop = "bends", name = "Purple jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_purple", price = 900 },
+    { id = "jacket_sk", shop = "bends", name = "Black jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_black", price = 900 },
     { id = "shirt1", starter = true, name = "Shirt, rolled sleeves", body = "SK_ma_casual_02_a", price = 250 },
     { id = "shirt1b", name = "Shirt, rolled sleeves", body = "SK_ma_casual_02_a#MI_casual_02_blue", price = 250 },
     { id = "shirt1r", name = "Shirt, rolled sleeves", body = "SK_ma_casual_02_a#MI_casual_02_red", price = 250 },
@@ -156,6 +163,14 @@ local F_OUTFITS = {
     { id = "f_hoodie_b", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_02_blue", price = 200 },
     { id = "f_hoodie_o", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_02_orange", price = 200 },
     { id = "f_hoodie_a", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy", price = 200 },
+    { id = "f_hoodie_at", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_teal", price = 200, bends = true },
+    { id = "f_hoodie_ap", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_purple", price = 200, bends = true },
+    { id = "f_hoodie_au", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_blue", price = 200, bends = true },
+    { id = "f_hoodie_ak", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_pink", price = 200, bends = true },
+    { id = "f_hoodie_ab", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_black", price = 200, bends = true },
+    { id = "f_hoodie_ag", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_green", price = 200, bends = true },
+    { id = "f_hoodie_ay", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_gold", price = 200, bends = true },
+    { id = "f_hoodie_aw", name = "Hoodie, sweatpants", body = "SK_fe_sport_02_b#MI_fe_sport_Amy_white", price = 200, bends = true },
     { id = "f_suit", shop = "formal", name = "Suit", body = "SK_fe_business_01_c", price = 1800 },
     { id = "f_suit_w", shop = "formal", name = "Suit", body = "SK_fe_business_01_c#MI_fe_business_01", price = 1800 },
     { id = "f_suit_b", shop = "formal", name = "Suit", body = "SK_fe_business_01_c#MI_fe_business_01_blue", price = 1800 },
@@ -170,6 +185,14 @@ local F_OUTFITS = {
     { id = "f_tshirt_o", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_02_orange", price = 200 },
     { id = "f_tshirt_b", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_02_blue", price = 200 },
     { id = "f_tshirt_a", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy", price = 200 },
+    { id = "f_tshirt_at", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_teal", price = 200, bends = true },
+    { id = "f_tshirt_ap", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_purple", price = 200, bends = true },
+    { id = "f_tshirt_au", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_blue", price = 200, bends = true },
+    { id = "f_tshirt_ak", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_pink", price = 200, bends = true },
+    { id = "f_tshirt_ab", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_black", price = 200, bends = true },
+    { id = "f_tshirt_ag", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_green", price = 200, bends = true },
+    { id = "f_tshirt_ay", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_gold", price = 200, bends = true },
+    { id = "f_tshirt_aw", name = "T-shirt, sweatpants", body = "SK_fe_sport_02_a#MI_fe_sport_Amy_white", price = 200, bends = true },
     { id = "f_tsuit", shop = "formal", name = "Trouser suit", body = "SK_fe_business_01_a", price = 2200 },
     { id = "f_tsuit_d", shop = "formal", name = "Trouser suit", body = "SK_fe_business_01_a#MI_fe_business_01_d", price = 2200 },
     { id = "f_tsuit_w", shop = "formal", name = "Trouser suit", body = "SK_fe_business_01_a#MI_fe_business_01", price = 2200 },
@@ -207,7 +230,14 @@ local M_GLASSES = {
     { name = "Rectangle glasses", mesh = "SK_ma_glass_05#MI_glass_01", price = 200, shop = "formal" },
     -- (a colour of the mod's own, Avatar.TINTS; owned glasses are kept by place in this list,
     -- so new ones go at the end)
-    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_purple", price = 2000 },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_purple", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lblue", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lgreen", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lred", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lpink", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lteal", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_wblue", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_wpurple", price = 2000, bends = true },
 }
 -- Watches: the game's two watch models, worn on the left wrist by men and women alike
 -- (coop/avatar.lua). What a player owns of them is kept as "w1", "w2". None to begin with.
@@ -240,6 +270,18 @@ local F_GLASSES = {
     { name = "Thin frames", mesh = "SK_fe_glass_04#MI_glass_01", price = 200, shop = "formal" },
     { name = "Thin frames", mesh = "SK_fe_glass_04#MI_glass_black", price = 200, shop = "formal" },
     { name = "Rectangle glasses", mesh = "SK_fe_glass_05#MI_glass_01", price = 150, shop = "formal" },
+    -- (the men's sports sunglasses: they sit on a woman's face as well)
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03", price = 2000 },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_dark2", price = 2000 },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_black", price = 2000 },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_purple", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lblue", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lgreen", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lred", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lpink", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_lteal", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_wblue", price = 2000, bends = true },
+    { name = "Sports sunglasses", mesh = "SK_ma_glass_03#MI_glass_wpurple", price = 2000, bends = true },
 }
 -- Hair colours (Olivia's, coop/barber.lua): the game's hair materials. Each of them fits
 -- every hairstyle and both beards. A hairstyle that was never dyed has the colour the game
@@ -710,6 +752,8 @@ local function storeNear()
     if b and b.near() then return b end
     b = barber()
     if b and b.near() then return b end
+    b = package.loaded["coop.bstore"]
+    if b and b.near() then return b end
     return nil
 end
 Look.store = Clerk
@@ -768,10 +812,12 @@ local mirror, mirrorKey, mirrorAt = nil, nil, nil
 -- what is being tried on in the shop, any of { body, hair, glasses } at once (nil: nothing)
 local preview = nil
 local function tryOn(slot, value)
+    if Core.crumb then Core.crumb("shop: try on %s = %s", tostring(slot), tostring(value)) end
     preview = preview or {}
     preview[slot] = value
 end
 local function takeOff(slot)
+    if Core.crumb then Core.crumb("shop: preview of %s off", tostring(slot)) end
     if not preview then return end
     preview[slot] = nil
     if next(preview) == nil then preview = nil end
@@ -913,8 +959,11 @@ local function showMirror()
         mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since, free = not spot }
         return
     end
+    if Core.crumb then Core.crumb("shop: the figure goes, new one: %s", key) end
     removeMirror()
+    if Core.crumb then Core.crumb("shop: old figure gone, building") end
     mirror = Avatar.buildStandIn(l, x, y, loc.Z, facing, nil)
+    if Core.crumb then Core.crumb("shop: figure built (%s)", tostring(mirror ~= nil)) end
     if mirror then pcall(function() mirror.body:SetActorScale3D({ X = size, Y = size, Z = size }) end) end
     mirrorKey = key
     mirrorAt = { x = x, y = y, z = loc.Z, facing = facing, since = since, free = not spot }
@@ -1025,6 +1074,7 @@ local function put(widget, ax, ay, x, y, alignX, alignY)
 end
 
 local function closeScreen()
+    if Core.crumb then Core.crumb("shop: screen closes (page %s)", tostring(Look.page)) end
     local s = scr
     scr, drawn = nil, {}
     Look.page = nil
@@ -1115,10 +1165,11 @@ local function texture(path)
     return nil
 end
 
--- The game's own pictograms, one per kind of character.
+-- The game's own pictograms, one per kind of character (`angle`: turned, `opacity`: faint,
+-- `crop`: the part of the picture shown, left to right, with the widget that much narrower).
 local ICONS = {
-    hustler = { "/Game/GUI/Phone/newIncomeIcon.newIncomeIcon" },
-    runner = { "/Game/GUI/shadyComm/Remastered/areaMarkerIcon.areaMarkerIcon", angle = -90 },
+    hustler = { "/Game/GUI/Phone/newIncomeIcon.newIncomeIcon", crop = { 0.5, 1 } },      -- one of its two dollar signs
+    runner = { "/Game/GUI/shadyComm/Remastered/areaMarkerIcon.areaMarkerIcon", angle = -90 },      -- arrows to the right
     ghost = { "/Game/GUI/WorldMap/mapMarkerClient.mapMarkerClient", opacity = 0.3 },      -- a figure, barely there
     tagger = { "/Game/TerritorySpraying/sprayPaint_Icon.sprayPaint_Icon" },
     lightweight = { "/Game/GUI/shadyComm/addictionIcon.addictionIcon" },
@@ -1133,7 +1184,15 @@ local function icon(id, size)
     pcall(function() img:SetBrushFromTexture(tex, false) end)
     if def.angle then pcall(function() img:SetRenderAngle(def.angle) end) end
     if def.opacity then pcall(function() img:SetRenderOpacity(def.opacity) end) end
-    return scr.sized(img, size, size)
+    local w = size
+    if def.crop then
+        pcall(function()
+            img.Brush.UVRegion = { Min = { X = def.crop[1], Y = 0 }, Max = { X = def.crop[2], Y = 1 }, bIsValid = 1 }
+            img:SetBrush(img.Brush)
+        end)
+        w = size * (def.crop[2] - def.crop[1])
+    end
+    return scr.sized(img, w, size)
 end
 
 -- What a kind of character is better and worse at: green for the one, red for the other.
@@ -1463,10 +1522,17 @@ local function shopItems()
     local mine = Look.page == "wardrobe"
     -- the formal store has formal wear only; Marco everything else, hats and glasses
     local formal = not mine and Look.store ~= nil and Look.store.ID == "formal"
+    -- what a shop sells: Vera's the formal things, the Bends' general store its own and what
+    -- is marked for it, Marco's the rest
+    local bends = not mine and Look.store ~= nil and Look.store.ID == "bends"
+    local function here(it)
+        if bends then return it.shop == "bends" or it.bends == true end
+        return it.shop ~= "bends" and formal == (it.shop == "formal")
+    end
     if shopTab == "all" or shopTab == "outfits" then
         for _, o in ipairs(S().outfits) do
             local owned = state.owned[o.id] == true
-            local sold = mine or formal == (o.shop == "formal")
+            local sold = mine or here(o)
             if sold and (owned or not mine) then
                 items[#items + 1] = { name = o.name, kind = "Outfit", body = o.body, price = o.price, owned = owned, on = state.outfit == o.id,
                     slot = "body", tried = preview ~= nil and preview.body == o.body,
@@ -1496,7 +1562,7 @@ local function shopItems()
             local nowHat = state.hat or 0
             local first = true
             for i, h in ipairs(S().hair) do
-                if h.price and (mine or formal == (h.shop == "formal")) then
+                if h.price and (mine or here(h)) then
                     local owned = state.ownedHair[hk(i)] == true
                     if owned or not mine then
                         if first then
@@ -1521,7 +1587,7 @@ local function shopItems()
             take = function() state.glasses = 0 end, own = function() end }
         for i, g in ipairs(S().glasses) do
             local owned = state.ownedGlasses[gk(i)] == true
-            if not g.gone and (owned or not mine) and (mine or formal == (g.shop == "formal")) then
+            if not g.gone and (owned or not mine) and (mine or here(g)) then
                 items[#items + 1] = { name = g.name, kind = "Glasses", glasses = g.mesh, price = g.price, owned = owned,
                     on = now == i, slot = "glasses", tried = preview ~= nil and preview.glasses == g.mesh,
                     try = function() tryOn("glasses", g.mesh) end,
@@ -1536,7 +1602,7 @@ local function shopItems()
             take = function() state.watch = 0 end, own = function() end }
         for i, w in ipairs(WATCHES) do
             local owned = state.ownedWatches[wk(i)] == true
-            if (owned or not mine) and (mine or formal == (w.shop == "formal")) then
+            if (owned or not mine) and (mine or here(w)) then
                 items[#items + 1] = { name = w.name, kind = "Watch", watch = w.code, price = w.price, owned = owned,
                     on = now == i, slot = "watch", tried = preview ~= nil and preview.watch == w.code,
                     try = function() tryOn("watch", w.code) end,
@@ -1580,8 +1646,10 @@ renderShop = function()
     local bar = scr.new("HorizontalBox")
     for i, t in ipairs(tabs) do
         local b = scr.bigButton(t[2], 1.3, function()
+            if Core.crumb then Core.crumb("shop: tab %s pressed", tostring(t[1])) end
             shopTab, shopScroll = t[1], 0
             renderShop()
+            if Core.crumb then Core.crumb("shop: tab %s drawn", tostring(t[1])) end
         end)
         if shopTab == t[1] then scr.tint(b, Screen.GREEN) end
         bar:AddChildToHorizontalBox(b.box):SetPadding({ Left = i > 1 and 36 or 0, Top = 0, Right = 0, Bottom = 0 })
@@ -1654,21 +1722,21 @@ renderShop = function()
         local now = Look.current()
         local pic, gap
         if it.body then
-            pic = Thumbs.image(scr, "b|" .. it.body .. "|" .. now.head, { look = { body = it.body, head = now.head, hair = now.hair, arms = true }, shot = "body" }, 120, 180)
+            pic = Thumbs.shop(scr, "b|" .. it.body .. "|" .. now.head, { look = { body = it.body, head = now.head, hair = now.hair, arms = true }, shot = "body" }, 120, 180)
         elseif it.glasses then
-            pic, gap = Thumbs.image(scr, "g|" .. it.glasses .. "|" .. now.head .. "|" .. now.hair, { look = { body = now.body, head = now.head, hair = now.hair, glasses = it.glasses, arms = true }, shot = "face" }, 120, 120), 30
+            pic, gap = Thumbs.shop(scr, "g|" .. it.glasses .. "|" .. now.head .. "|" .. now.hair, { look = { body = now.body, head = now.head, hair = now.hair, glasses = it.glasses, arms = true }, shot = "face" }, 120, 120), 30
         elseif it.watch then
             -- (the wrist, in the outfit the player wears: under a sleeve a watch sits lower)
-            pic, gap = Thumbs.image(scr, "w|" .. it.watch .. "|" .. now.body, { look = { body = now.body, head = now.head, hair = now.hair, watch = it.watch, arms = true }, shot = "wrist" }, 120, 120), 30
+            pic, gap = Thumbs.shop(scr, "w|" .. it.watch .. "|" .. now.body, { look = { body = now.body, head = now.head, hair = now.hair, watch = it.watch, arms = true }, shot = "wrist" }, 120, 120), 30
         else
             if it.hat then
                 -- (a hat on a bald head, so that the hat itself is what the picture shows;
                 -- "No hat" with the player's own hair)
                 local short = it.hat == "" and (now.hair or "") or ""
-                pic, gap = Thumbs.image(scr, "c|" .. it.hat .. "|" .. now.head .. "|" .. short, { look = { body = now.body, head = now.head, hair = short, hat = it.hat, arms = true }, shot = "hair" }, 120, 120), 30
+                pic, gap = Thumbs.shop(scr, "c|" .. it.hat .. "|" .. now.head .. "|" .. short, { look = { body = now.body, head = now.head, hair = short, hat = it.hat, arms = true }, shot = "hair" }, 120, 120), 30
             else
                 local hat = (now.hat and not Avatar.hidesHair(now.hat)) and now.hat or nil
-                pic, gap = Thumbs.image(scr, "h|" .. it.hair .. "|" .. now.head .. "|" .. tostring(hat), { look = { body = now.body, head = now.head, hair = it.hair, hat = hat, arms = true }, shot = "hair" }, 120, 120), 30
+                pic, gap = Thumbs.shop(scr, "h|" .. it.hair .. "|" .. now.head .. "|" .. tostring(hat), { look = { body = now.body, head = now.head, hair = it.hair, hat = hat, arms = true }, shot = "hair" }, 120, 120), 30
             end
         end
         local onCard = nil
@@ -1823,7 +1891,7 @@ renderBarber = function()
             local h = S().hair[n]
             local mesh = h and h.mesh or ""
             local short = mesh == "" and (now.hair or "") or ""
-            local pic = Thumbs.image(scr, "c|" .. mesh .. "|" .. now.head .. "|" .. short, { look = { body = now.body, head = now.head, hair = short, hat = mesh, arms = true }, shot = "hair" }, 104, 104)
+            local pic = Thumbs.shop(scr, "c|" .. mesh .. "|" .. now.head .. "|" .. short, { look = { body = now.body, head = now.head, hair = short, hat = mesh, arms = true }, shot = "hair" }, 104, 104)
             card(h and h.name or "No hat", "Hat", 0, true, worn == n, pic, function()
                 if (state.hat or 0) == n then return end
                 state.hat = n
@@ -1835,7 +1903,7 @@ renderBarber = function()
         for n = 0, #BEARDS do
             local b = BEARDS[n]
             local beard = b and dressed(b.mesh, beardColourFor(pick.colour or naturalOf(pickedStyle()))) or ""
-            local pic = Thumbs.image(scr, "w|" .. beard .. "|" .. now.head .. "|", { look = { body = now.body, head = now.head, hair = "", beard = beard, arms = true }, shot = "face" }, 104, 104)
+            local pic = Thumbs.shop(scr, "w|" .. beard .. "|" .. now.head .. "|", { look = { body = now.body, head = now.head, hair = "", beard = beard, arms = true }, shot = "face" }, 104, 104)
             card(b and b.name or "No beard", "Beard", BARBER_PRICE.beard, n == (state.beard or 0), pick.beard == n, pic, function()
                 pick.beard = n
                 renderBarber()
@@ -1846,7 +1914,7 @@ renderBarber = function()
         for _, c in ipairs(HAIR_COLOURS) do colours[#colours + 1] = c end
         for _, c in ipairs(colours) do
             local hair = dressed(pickedStyle(), c.id)
-            local pic = Thumbs.image(scr, "h|" .. hair .. "|" .. now.head, { look = { body = now.body, head = now.head, hair = hair, arms = true }, shot = "hair" }, 104, 104)
+            local pic = Thumbs.shop(scr, "h|" .. hair .. "|" .. now.head, { look = { body = now.body, head = now.head, hair = hair, arms = true }, shot = "hair" }, 104, 104)
             card(c.name, "Colour", BARBER_PRICE.colour, c.id == state.hairColour, pick.colour == c.id, pic, function()
                 pick.colour = c.id
                 renderBarber()
@@ -1859,7 +1927,7 @@ renderBarber = function()
         for _, i in ipairs(styles) do
             local style = S().hair[i]
             local hair = dressed(style.mesh, pick.colour)
-            local pic = Thumbs.image(scr, "h|" .. hair .. "|" .. now.head, { look = { body = now.body, head = now.head, hair = hair, arms = true }, shot = "hair" }, 104, 104)
+            local pic = Thumbs.shop(scr, "h|" .. hair .. "|" .. now.head, { look = { body = now.body, head = now.head, hair = hair, arms = true }, shot = "hair" }, 104, 104)
             local bald = style.mesh == ""
             card(style.name, "Cut", BARBER_PRICE.cut, bald or i == state.hair, pick.hair == i, pic, function()
                 pick.hair = i
@@ -1923,6 +1991,7 @@ function Look.openShop(store)
     if not Look.atShop(store) then return false end
     Look.store, Look.fitting = store, store.FITTING
     if store.ID == "formal" then shopTab, shopScroll = "all", 0 end
+    if Core.crumb then Core.crumb("shop: opens (%s)", tostring(store.ID)) end
     if not frame(store.TITLE or "CLOTHES") then return false end
     if store.solid then pcall(store.solid, false) end
     -- The player is put at the viewpoint and turned so that the figure in front of the
@@ -2087,6 +2156,7 @@ end
 -- (for test scripts) the barber's screen: what is chosen (a table to change), draw it again
 function Look.barberPick() return pick end
 function Look.barberRedraw() if scr and Look.page == "barber" then renderBarber() end end
+function Look.tryOn(slot, value) if scr and Look.page ~= "start" then tryOn(slot, value) end end      -- (for test scripts)
 function Look.scrollTo(v) if scr and scr.shopList then pcall(function() if v >= 99 then scr.shopList:ScrollToEnd() else scr.shopList:SetScrollOffset(v) end end) end end
 
 -- The interaction key: the blackjack table at the club, the clothes shop at Donald's, a

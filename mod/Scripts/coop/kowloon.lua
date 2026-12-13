@@ -407,6 +407,16 @@ function Kowloon.addRoom(r, h)
     return e
 end
 
+-- Waiting places outside the walls, one for each area and by day only: a client or a dealer of
+-- the area now and then waits out there (the game picks one of an area's places at random, so
+-- one among the area's own is rare). { area, x, y, z, yaw }: the bus stop north of the west
+-- gate, the benches by the basketball courts, the quay by the fish stall.
+Kowloon.OUTSIDE = {
+    { "KOWLOON_WEST", -18650, -6760, 150, 180 },
+    { "KOWLOON_MID", -35750, -1270, 150, 0 },
+    { "KOWLOON_EAST", -17150, 8600, 206, 180 },
+}
+
 local function make(player, city)
     local world = player:GetWorld()
     local b = city.box
@@ -426,6 +436,14 @@ local function make(player, city)
             end
         end
         if #points == 0 then error("no waiting places in " .. z.id) end
+        for _, o in ipairs(Kowloon.OUTSIDE) do
+            if o[1] == z.id then
+                local a = spawn(world, POINT, o[2], o[3], o[4], o[5])
+                a.nightTime = false
+                points[#points + 1] = a
+                all[#all + 1] = a
+            end
+        end
         local area = spawn(world, AREA, cx, cy, b.z0 + 200, 0)
         area.AreaID = z.id
         if not setArray(area, "salePoints", points) then error("the waiting places could not be given to " .. z.id) end
@@ -840,23 +858,8 @@ Core.every(3, function()
     end
 end)
 
--- A rented room has the game's white house over it (the rent area's own marker). While the
--- locator (coop/locate.lua) shows the rooms, the city's rooms go without it.
-Core.every(1, function()
-    if not live() or not S.made then return end
-    local W = require("coop.world")
-    local hide = (W.extras() and Core.experimental and Core.experimental("KowloonLocator")) and true or false
-    for _, e in ipairs(S.hides or {}) do
-        if e.markerHidden ~= hide then
-            pcall(function()
-                if valid(e.actor) and valid(e.actor.marker) then
-                    e.actor.marker:SetHiddenInGame(hide, false)
-                    e.markerHidden = hide
-                end
-            end)
-        end
-    end
-end)
+-- (The game's white house over a rented room, the rent area's own marker, is seen to by
+-- coop/hideouts.lua: the city's rooms go without it while the locator draws them.)
 
 -- Whether the city is in the world (the addon's state.txt says so).
 function Kowloon.inWorld() return cityIn() ~= nil end
@@ -866,6 +869,9 @@ function Kowloon.inWorld() return cityIn() ~= nil end
 -- each game for itself: coop/pop.lua must not take them for passers-by to share or take away.
 local box, holdAt, holdIn = nil, -10, false
 function Kowloon.holds(x, y)
+    -- (the people who walk in the park outside the city's box: coop/kpark.lua)
+    local P = package.loaded["coop.kpark"]
+    if P and P.holds and P.holds(x, y) then return true end
     local b = S.box or box
     if not b then
         if box == false then return false end

@@ -87,7 +87,7 @@ local TASKS = {
     ["TASK-FIRST-CLIENTS-DESC"] = {},
     ["TASK-MERCHANDISE-DESC"] = {},
     ["TASK-GAS-STATION-DESC"] = {},
-    ["TASK-CARTEL-REFUND-DESC"] = {},
+    ["TASK-CARTEL-REFUND-DESC"] = { world = true },   -- the debt is the world's: paid once
     ["TASK-BANK-DESC"] = { event = "atmActivated" },
     ["TASK-WORK-STATION-DESC"] = {},
     ["TASK-GROWING-FIRST-AREAS"] = { world = true },
@@ -104,8 +104,9 @@ local TASKS = {
     ["TASK-DRUGSTORE-DESC"] = {},
     ["TASK-JAY-DESC"] = {},
     ["TASK-READ-LAUNDER-DESC"] = {},
-    ["TASK-FIRST-DEALER-DESC"] = {},
-    ["TASK-CHEMIST-DESC"] = {},
+    -- (dealers and the clients' addictions belong to the world: the game counts them once)
+    ["TASK-FIRST-DEALER-DESC"] = { world = true },
+    ["TASK-CHEMIST-DESC"] = { world = true },
     ["TASK-THEWALL-ROUT-01-DESC"] = { world = true },
     ["TASK-THEWALL-ROUT-02-DESC"] = { world = true },
     ["TASK-FURTHER-NORTH-DESC"] = { world = true },

@@ -1116,9 +1116,11 @@ Core.Hooks.add("/Game/Interactive/doorBase.doorBase_C:closeDoor", doorHook("clos
 local picked = {}                -- key -> true: picked in this world and not locked again
 local pickWatch = nil            -- { obj, key, till }: what the player is picking now
 
+-- (a property an object does not have reads as an empty object, not as nil: a door is what
+-- has a true or false `doorLocked`)
 local function lockedNow(obj)
     local ok, v = pcall(function()
-        if obj.doorLocked ~= nil then return obj.doorLocked == true end
+        if type(obj.doorLocked) == "boolean" then return obj.doorLocked == true end
         return obj.garageLocked == true
     end)
     return ok and v == true
@@ -1180,7 +1182,7 @@ local function applyLock(key, lock, again)
     end
     lockLater[key] = nil
     local isDoor = false
-    pcall(function() isDoor = obj.doorLocked ~= nil end)
+    pcall(function() isDoor = type(obj.doorLocked) == "boolean" end)
     if isDoor then
         if lock then
             if obj.canLockpick ~= true then return false end      -- (never locks what cannot be picked open again)

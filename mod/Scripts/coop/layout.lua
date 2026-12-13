@@ -1124,6 +1124,17 @@ function Layout.stats()
     return { pieces = #pieces(), spawned = n, pending = pending and (#pending - pendingAt + 1) or 0, hidden = h,
         hideList = layout and #layout.hide or 0, shown = shown, wanted = wanted, scout = scoutHas, nav = N }
 end
+-- The model actors of the pieces within `r` of a place: { actor, piece } each.
+function Layout.actorsAt(x, y, r)
+    local out = {}
+    for _, p in ipairs(pieces()) do
+        if math.abs(p.x - x) <= r and math.abs(p.y - y) <= r then
+            local got = run[p.id]
+            if got and got.actor then out[#out + 1] = { actor = got.actor, piece = p } end
+        end
+    end
+    return out
+end
 function Layout.actorOf(name)
     for _, p in ipairs(pieces()) do
         if p.name == name and run[p.id] then return run[p.id].light end

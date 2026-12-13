@@ -59,6 +59,11 @@ Drops.PLACES = {
     { id = 211, site = "kowloon", cls = CAN, box = { -28028, 6550, GROUND, 0 }, mark = { -28180, 6550 }, name = "East Kowloon lane trash can" },
     { id = 212, site = "kowloon", cls = BIN, box = { -24528, 7950, GROUND, 0 }, mark = { -24680, 7950 }, name = "East Kowloon yard trash bin" },
     { id = 213, site = "kowloon", cls = SHAFT, box = { -21550, 4172, GROUND, 90 }, mark = { -21550, 4020 }, name = "East Kowloon vent shaft" },
+    -- outside the walls: the quay, the bus stop, the basketball courts, the playground
+    { id = 214, site = "kowloon", cls = CAN, box = { -17330, 7450, 156, 0 }, mark = { -17180, 7450 }, name = "Kowloon quay trash can" },
+    { id = 215, site = "kowloon", cls = CAN, box = { -18810, -7450, 101, 0 }, mark = { -18650, -7450 }, name = "Kowloon bus stop trash can" },
+    { id = 216, site = "kowloon", cls = BIN, box = { -35990, 1060, 103, 0 }, mark = { -35800, 1060 }, name = "Kowloon courts trash bin" },
+    { id = 217, site = "kowloon", cls = CAN, box = { -35081, -8900, 105, 0 }, mark = { -34930, -8900 }, name = "Kowloon playground trash can" },
 }
 local function nameOf(id) return "DEAD-DX-" .. id end
 

@@ -60,6 +60,9 @@ Locate.TASKS = { x = 560, y = 320 }  -- the corner the game's task lines take (t
 Locate.PERSON_UP = 130
 Locate.STALL_UP = 90            -- a store's place (and the safe on its counter) above its floor
 Locate.DROP_UP = 0              -- a dead drop's marker stands on the ground
+Locate.STAIRS = 3               -- stairs are marked for this many places at most (the nearest)
+Locate.STAIR_UP = 120           -- the stairs' icon above the foot (or head) of the flight
+Locate.STAIR_NEAR = 180         -- standing on the flight's end, no icon
 
 local MARKER = "/Game/GUI/WorldMap/worldMapMarker.worldMapMarker_C"
 local ICON_HOME = "/Game/GUI/MarkerIcons/markerIconHideout.markerIconHideout"
@@ -90,7 +93,7 @@ COLOURS.poker, COLOURS.dice, COLOURS.blackjack, COLOURS.slots = lin("E2685C"), l
 local GAMES = { "poker", "dice", "blackjack", "slots" }
 local GAME_OF = { holdem = "poker", dice = "dice", blackjack = "blackjack" }     -- a keeper's trade -> its game
 local ICONS = { stall = "stall", home = ICON_HOME, client = ICON_PERSON, dealer = ICON_PERSON, drop = ICON_DROP, player = ICON_PERSON,
-    poker = "file", dice = "file", blackjack = "file", slots = "file" }
+    poker = "file", dice = "file", blackjack = "file", slots = "file", stair = "file" }
 local function sc(v) return v * Locate.SCALE end
 local CATEGORY_PERSON, CATEGORY_DROP = 3, 5
 local WHITE = { R = 0.95, G = 0.95, B = 0.95, A = 1 }
@@ -189,18 +192,26 @@ local function gather()
     if not people and K and K.stalls then
         local all = {}
         pcall(function() all = K.stalls() or {} end)
-        for _, s in pairs(all) do
+        for id, s in pairs(all) do
             if type(s) == "table" then
                 local x, y, z = s.sx or s.x, s.sy or s.y, s.sz or s.z
                 if tonumber(x) and tonumber(y) and tonumber(z) then
-                    out[#out + 1] = { kind = "stall", x = x, y = y, z = z + 40, floor = z - Locate.STALL_UP, edge = true }
+                    -- (in a shared world: in its owner's colour)
+                    local colour = nil
+                    pcall(function() colour = K.colourOf(id, s) end)
+                    out[#out + 1] = { kind = "stall", x = x, y = y, z = z + 40, floor = z - Locate.STALL_UP, edge = true, colour = colour }
                 end
             end
         end
     end
     -- the rented rooms
     for _, r in ipairs(people and {} or Kowloon.rented()) do
-        out[#out + 1] = { kind = "home", x = r.x, y = r.y, z = r.z, floor = r.floor, edge = true }
+        -- (in the colour the player gave the hideout; not the ones they put away: coop/hideouts.lua)
+        local H = package.loaded["coop.hideouts"]
+        if not (type(H) == "table" and r.id and H.hidden(r.id)) then
+            out[#out + 1] = { kind = "home", x = r.x, y = r.y, z = r.z, floor = r.floor, edge = true,
+                colour = type(H) == "table" and r.id and H.colour(r.id) or nil }
+        end
     end
     -- dead drops, clients and dealers in the city (one icon for markers at the same place)
     local marked = nil
@@ -510,7 +521,7 @@ local function frame()
         local far = math.sqrt((t.x - me.X) ^ 2 + (t.y - me.Y) ^ 2 + (t.z - me.Z) ^ 2)
         -- (near by on another floor it is still shown: it is not in sight)
         local otherFloor = math.floor((t.floor - feet) / Locate.STOREY + 0.5) ~= 0
-        if far >= Locate.NEAR or otherFloor then
+        if (t.kind == "stair" and far >= Locate.STAIR_NEAR) or (t.kind ~= "stair" and (far >= Locate.NEAR or otherFloor)) then
             local ahead = dot(d, fwd)
             local sx, sy, onScreen = nil, nil, false
             if ahead > 10 then
@@ -636,6 +647,41 @@ local function frame()
     Locate.stats.shown = n
 end
 
+-- The stairs to take: a place on another part of the floors (most levels do not join the
+-- towers) gets a second icon, in its colour, on the flight that is the first of the way there.
+-- For the nearest few places; two places with the same first flight share the icon.
+local KWalk = require("coop.kwalk")
+local function stairs(list)
+    if KWalk.step() ~= true then return end
+    local player = Core.player()
+    if not player then return end
+    local here = player:K2_GetActorLocation()
+    local feet = here.Z - (camHalf or 90)
+    local byFar = {}
+    for _, t in ipairs(list) do
+        if t.kind ~= "stair" then
+            byFar[#byFar + 1] = { t = t, d = (t.x - here.X) ^ 2 + (t.y - here.Y) ^ 2 + (t.floor - feet) ^ 2 }
+        end
+    end
+    table.sort(byFar, function(a, b) return a.d < b.d end)
+    KWalk.asked = 0
+    local seen, made = {}, 0
+    for _, e in ipairs(byFar) do
+        if made >= Locate.STAIRS then break end
+        local t = e.t
+        local fl = KWalk.first(here.X, here.Y, feet, t.x, t.y, t.floor)
+        if fl then
+            made = made + 1
+            if not seen[fl.id] then
+                seen[fl.id] = true
+                list[#list + 1] = { kind = "stair", x = fl.x, y = fl.y, z = fl.z + Locate.STAIR_UP, floor = t.floor, edge = true,
+                    colour = t.colour or COLOURS[t.kind] }
+            end
+        end
+    end
+end
+Locate.stairs = stairs
+
 Core.every(0.5, function()
     if not live() then return end
     if not on() or Locate.away() then
@@ -643,6 +689,10 @@ Core.every(0.5, function()
         return
     end
     local ok, list = pcall(gather)
+    if ok and #list > 0 then
+        local fine, e = pcall(stairs, list)
+        if not fine then log("Locate: stairs: %s", tostring(e)) end
+    end
     targets = ok and list or {}
     if not ok then log("Locate: %s", tostring(list)) end
 end)

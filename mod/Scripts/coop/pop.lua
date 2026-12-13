@@ -45,6 +45,7 @@ local LOOK_VARS = { "clientLooks", "hasLooksSet", "isMale", "characterName", "ch
 local applying = false           -- true while this module spawns or destroys on behalf of a peer
 local counter = 0
 local policeUnlock = nil         -- this game's own value of policeManager.unlockPatrolSpawning
+local spawnersOff = false       -- this game keeps its own patrols off for now (another game populates the street)
 local together = false           -- true while another game populates the street around our player
 local aiLib = nil
 local reconcilePopulation        -- defined below
@@ -167,7 +168,10 @@ local function setSpawners(enabled)
     pcall(function()
         local police = Core.find("policeManager_C")
         if not police then return end
-        if policeUnlock == nil then policeUnlock = police.unlockPatrolSpawning == true end
+        -- (the story switches patrols on when the work station tutorial ends, which can be
+        -- after this game first looked: what is found on counts from then on)
+        if police.unlockPatrolSpawning == true then policeUnlock = true elseif policeUnlock == nil then policeUnlock = false end
+        spawnersOff = not enabled
         police.unlockPatrolSpawning = enabled and policeUnlock or false
     end)
 end
@@ -356,6 +360,7 @@ end)
 -- the host will send the real ones.
 local function takeStock(role)
     Pop.owned, Pop.copies, counter, together, policeUnlock = {}, {}, 0, false, nil
+    spawnersOff = false
     local seen = {}
     for _, className in ipairs({ "baseNPC_C", "PolicemanBaseClass_C" }) do
         for _, npc in ipairs(FindAllOf(className) or {}) do
@@ -1222,7 +1227,7 @@ World.listen("stop", function()
     end
     Pop.owned, Pop.copies = {}, {}
     if policeUnlock ~= nil or together then setSpawners(true) end
-    together, policeUnlock = false, nil
+    together, policeUnlock, spawnersOff = false, nil, false
 end)
 
 function Pop.isApplying() return applying end
@@ -1242,6 +1247,18 @@ function Pop.isCopy(npc)
         if valid(c.npc) and c.npc:GetAddress() == addr then return true end
     end
     return false
+end
+
+-- The story has switched police patrols on in this world (coop/facts.lua): true when the
+-- switch was set here, false while this game leaves its patrols to another game (it is
+-- remembered and set when they come back).
+function Pop.patrolsUnlocked()
+    local police = Core.find("policeManager_C")
+    if not police then return false end
+    policeUnlock = true
+    if spawnersOff or police.unlockPatrolSpawning == true then return false end
+    police.unlockPatrolSpawning = true
+    return true
 end
 
 return Pop

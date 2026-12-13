@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.20.1"
+Core.VERSION = "0.20.2-test4"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -268,6 +268,53 @@ function Core.asset(path)
     pcall(function() o = LoadAsset(path) end)
     if Core.valid(o) then return o end
     return nil
+end
+
+-- The widgets of a class (by path) that are on screen, from the engine's own list of widgets:
+-- a hundredth of a millisecond, where a search by name walks every object of the engine (fifty).
+-- With `all` also the widgets inside other widgets. nil when the class is not in memory or the
+-- question could not be asked.
+function Core.widgets(path, all)
+    local class, lib, player = Core.class(path), Core.object("/Script/UMG.Default__WidgetBlueprintLibrary"), Core.player()
+    if not class or not lib or not player then return nil end
+    local out = {}
+    if not pcall(function() lib:GetAllWidgetsOfClass(player, out, class, not all) end) then return nil end
+    local raw = out
+    if #raw == 0 and type(out.FoundWidgets) == "table" then raw = out.FoundWidgets end
+    local list = {}
+    for _, w in ipairs(raw) do
+        local o = w
+        if type(w) == "userdata" and w.IsValid == nil and w.get then
+            local ok, v = pcall(function() return w:get() end)
+            o = ok and v or nil
+        end
+        if o ~= nil and Core.valid(o) then list[#list + 1] = o end
+    end
+    return list
+end
+
+-- The same for a class known by name only: its path is learned from the first widget a search by
+-- name finds (that search is the slow one, and is made at most every two seconds until it finds).
+local widgetPath, widgetTried = {}, {}
+function Core.widgetsNamed(name, all)
+    local path = widgetPath[name]
+    if path then
+        local list = Core.widgets(path, all)
+        if list then return list end
+    end
+    local now = os.clock()
+    if now - (widgetTried[name] or -10) < 2 then return {} end
+    widgetTried[name] = now
+    local list = {}
+    for _, w in ipairs(FindAllOf(name) or {}) do
+        if Core.valid(w) then
+            list[#list + 1] = w
+            if not widgetPath[name] then
+                pcall(function() widgetPath[name] = w:GetClass():GetFullName():match("^%S+%s+(.*)$") end)
+            end
+        end
+    end
+    return list
 end
 
 function Core.statics() return Core.object("/Script/Engine.Default__GameplayStatics") end
@@ -547,7 +594,13 @@ local function ensureOne(h)
     local gen = h.gen
     local callback = function(...)
         if h.gen ~= gen then return end
+        local was = Core.running
+        Core.running = h.fn
+        local onRun = Core.onRun
+        if onRun then onRun(h.fn) end
         local ok, e = xpcall(h.fn, debug.traceback, ...)
+        Core.running = was
+        if onRun then onRun(was) end
         if not ok then Core.log("Hook error in %s: %s", path, tostring(e)) end
     end
     local ok, pre, post = pcall(RegisterHook, path, callback, function() end)
@@ -651,9 +704,13 @@ function Core.runTick()
     local dt = now - lastTick
     lastTick = now
     local profiling = Core.profile ~= nil
+    local onRun = Core.onRun
     for _, fn in ipairs(tickers) do
         local a = profiling and os.clock()
+        Core.running = fn
+        if onRun then onRun(fn) end
         local ok, e = xpcall(fn, debug.traceback, dt)
+        Core.running = nil
         if a then Core.mark("tick " .. Core.where(fn), os.clock() - a) end
         if not ok then Core.log("Tick error: %s", tostring(e)) end
     end
@@ -664,12 +721,16 @@ function Core.runTick()
         if now >= t.at then
             if t.interval then t.at = now + t.interval else table.remove(timers, i) i = i - 1 end
             local a = profiling and os.clock()
+            Core.running = t.fn
+            if onRun then onRun(t.fn) end
             local ok, e = xpcall(t.fn, debug.traceback)
+            Core.running = nil
             if a then Core.mark((t.interval and "every " or "after ") .. Core.where(t.fn), os.clock() - a) end
             if not ok then Core.log("Timer error: %s", tostring(e)) end
         end
         i = i + 1
     end
+    if onRun then onRun(nil) end
 end
 
 return Core

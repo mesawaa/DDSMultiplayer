@@ -258,7 +258,10 @@ function Orders.quests()
         end
         local nSpecial = count(qm.taskSpecial)
         for i = 1, math.min(#f.displayed, #f.completed, #f.failed, count(qm.taskDecriptions)) do
-            if not f.displayed[i] and not f.completed[i] and not f.failed[i] and not taken[i - 1] then
+            -- (open is: neither done nor failed. "Displayed" says nothing here: in a shared
+            -- world a game that shows another player's step as finished sets it, and the
+            -- mark comes back to the player whose step it is while the step is still open.)
+            if not f.completed[i] and not f.failed[i] and not taken[i - 1] then
                 out[#out + 1] = { task = i - 1, text = qm.taskDecriptions[i]:ToString(), special = i <= nSpecial and qm.taskSpecial[i] == true }
             end
         end
@@ -516,6 +519,8 @@ Core.Hooks.add(HUD_CLASS .. ":updateMiniTaskList", function(ctx)
     if not live() or (not on() and not shown) then return end
     local ok, e = pcall(function()
         local hud = ctx:get()
+        -- (the game fills its list because a task has changed: nothing kept from before counts)
+        flagsAt, clientsAt = -100, -100
         if valid(hud) then render(hud, true) end
     end)
     if not ok then log("Orders: the task list: %s", tostring(e)) end

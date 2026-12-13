@@ -128,6 +128,21 @@ local function ownerOf(id, s) return (s and s.ow) or tostring(id):match("@(.+)$"
 local function areaOf(id, s) return (s and s.zn) or tostring(id):match("^[^@]+") end
 local function mine(id, s) return s ~= nil and ownerOf(id, s) == me() end
 KStall.areaOf, KStall.ownerOf = areaOf, ownerOf
+-- The colour a stall's icon has where it is shown (the map, the markers in the city): in a shared
+-- world the colour of the player who owns it, as the map has the players; nil in a game alone
+-- (the map's own yellow).
+function KStall.colourOf(id, s)
+    if not World.active then return nil end
+    local colour = nil
+    pcall(function()
+        local Colours = require("coop.colours")
+        local owner = ownerOf(id, s)
+        if owner == me() then colour = Colours.of(nil)
+        elseif owner == "h" then colour = Colours.of(hostId())
+        else colour = Colours.of(owner) end
+    end)
+    return colour
+end
 -- This player's stalls: id -> stall.
 function KStall.mine()
     local out = {}
@@ -960,7 +975,12 @@ local function makeBox(player, zone, s)
     end
     local a = player:GetWorld():SpawnActor(class, { X = s.sx, Y = s.sy, Z = s.sz + 40 }, { Pitch = 0, Yaw = 0, Roll = 0 })
     if not valid(a) then return nil end
-    step("keeping the safe out of the saves", function() if valid(a.RamaSave) then a.RamaSave:K2_DestroyComponent(a) end end)
+    -- (this game's own: not copied to the other players' games, each makes its own)
+    pcall(function() require("coop.dyn").keepLocal(a) end)
+    step("keeping the safe out of the saves", function()
+        local saver = Repl.ramaComponent(a)
+        if saver then saver:K2_DestroyComponent(a) end
+    end)
     step("the safe's name", function()
         a.objName = FText(KStall.NAME)
         -- (without a word for what E does, the game shows no prompt)
@@ -1214,6 +1234,21 @@ end
 -- picture the locator and Shady show). The game sets the picture in the marker's Setup, after
 -- this hook: it is swapped right after.
 local MAP_MARKER_UI = "/Game/GUI/WorldMap/worldMapUI_Marker.worldMapUI_Marker_C"
+-- The colour of the map marker with this name: its stall's owner's (nil alone, and where two
+-- stalls of different owners have keepers of one name).
+function KStall.markColour(name)
+    local found, colour = 0, nil
+    for id, s in pairs(stalls()) do
+        local n = s.nm and (s.nm .. "'s stall") or "Kowloon stall"
+        if n == name then
+            local c = KStall.colourOf(id, s)
+            if not c then return nil end
+            if found > 0 and (c.R ~= colour.R or c.G ~= colour.G or c.B ~= colour.B) then return nil end
+            found, colour = found + 1, c
+        end
+    end
+    return colour
+end
 local function isStallMarker(name, tip)
     return tip == "Kowloon stall" and (name == "Kowloon stall" or name:sub(-8) == "'s stall")
 end
@@ -1229,6 +1264,8 @@ Core.Hooks.add(MAP_MARKER_UI .. ":Setup", function(ctx, name, kind, pos, tip)
             if not valid(w) then return end
             local tex = KStall.icon()
             if tex then w.icon:SetBrushFromTexture(tex, false) end
+            local colour = KStall.markColour(n)
+            if colour then w.icon:SetColorAndOpacity(colour) end
         end)
     end)
 end)
@@ -1256,6 +1293,8 @@ Core.every(0.2, function()
             if not isStallMarker(n, t) then return end
             tex = tex or KStall.icon()
             if tex then w.icon:SetBrushFromTexture(tex, false) end
+            local colour = KStall.markColour(n)
+            if colour then w.icon:SetColorAndOpacity(colour) end
         end)
     end
 end)

@@ -107,6 +107,12 @@ local LINES = {
     guest = { "I talk to whoever runs your crew.", "Fine" },
 }
 
+-- What he says as a shopkeeper, once he has nothing of the story to tell: one of these, and
+-- the answer opens his shop (coop/bstore.lua).
+local VENDOR = { "What will it be?", "Take your time. It is all on the rack.", "Jackets, glasses, the usual.", "Looking costs nothing.",
+    "You know where the rack is.", "Good cloth. Try it on." }
+local VENDOR_ANSWER = "Show me what you have"
+
 local function authority() return not World.shared() or World.role == "host" end
 local function on()
     if Core.config.BendsStory == false or not Demos.enabled() then return false end
@@ -779,6 +785,9 @@ local function answered(at)
         r.trust = math.max(tonumber(r.trust) or 0, 1)
         pay(Letters.PAY.rest)
         earn(Letters.XP.cleared)
+    elseif at == "after" then
+        -- (said once: from now on he is a shopkeeper like any other)
+        r.told = true
     elseif at == "d_offer" then
         r.job = { n = 1, leg = 0, task = 0 }
     elseif at == "d_paid" then
@@ -890,6 +899,25 @@ local function nearHim() return nearWhom() ~= nil end
 Letters.near = nearHim
 Letters.nearWhom = nearWhom
 
+-- What somebody has said already at a point of the story, in this session. The store owner
+-- keeps a shop (coop/bstore.lua): once he has said what there is to say, the key opens it.
+local heard = {}
+
+-- He has nothing of the story to say: before it starts, to a guest, and once the last of
+-- his part was said.
+local function vendor()
+    local at = point()
+    return at == "closed" or at == "guest" or (at == "after" and record().told == true)
+end
+Letters.vendor = vendor
+
+local function shopFirst()
+    local store = package.loaded["coop.bstore"]
+    if not store or nearWhom() ~= "store" or not store.near() then return false end
+    return vendor() or heard["store:" .. point()] == true
+end
+Letters.shopFirst = shopFirst
+
 -- Starts the talk with him; without the game's dialogue the answer counts as given.
 function Letters.talk(whom)
     local player = World.player()
@@ -904,6 +932,7 @@ function Letters.talk(whom)
             local text = dialogueText(fig.template, line[1], line[2])
             if not text or not Repl.importRaw(fig.dialogue, "dialogueLines", text) then error("no lines") end
             talking, talkedAt = os.clock(), at
+            heard[whom .. ":" .. (whom == "driver" and at or point())] = true
             player:startDialogue(fig.dialogue)
             player.focusCamera = false
             player.dialogueWidget.txtTalkerName:SetText(FText(whom == "driver" and Letters.DRIVER or Letters.NAME))
@@ -917,11 +946,41 @@ function Letters.talk(whom)
     end
 end
 
+-- The shopkeeper's own talk (asked for by his shop, coop/bstore.lua): a line of a shopkeeper's
+-- and an answer that opens the shop. False: he has more to say first, or cannot talk; the
+-- shop then opens by itself.
+function Letters.shopTalk()
+    local player = World.player()
+    if not player or not live() or not on() or not vendor() then return false end
+    if not (fig and valid(fig.dialogue) and fig.template) then return false end
+    local ok = pcall(function()
+        local text = dialogueText(fig.template, VENDOR[math.random(#VENDOR)], VENDOR_ANSWER)
+        if not text or not Repl.importRaw(fig.dialogue, "dialogueLines", text) then error("no lines") end
+        talking, talkedAt = os.clock(), "shop"
+        player:startDialogue(fig.dialogue)
+        player.focusCamera = false
+        player.dialogueWidget.txtTalkerName:SetText(FText(Letters.NAME))
+    end)
+    if not ok then talking, talkedAt = 0, nil end
+    return ok
+end
+
 Core.Hooks.add(DIALOGUE .. ":DialogueLoaded", function(ctx)
     if not live() or not fig or not fig.dialogue or os.clock() - talking > 600 then return end
     local ok, mine = pcall(function() return ctx:get():GetAddress() == fig.dialogue:GetAddress() end)
     if not ok or not mine then return end
     talking = 0
+    if Core.crumb then Core.crumb("store owner: answered (%s)", tostring(talkedAt)) end
+    if talkedAt == "shop" then
+        -- (the shop's screen a moment later: the talk's own screen is still going)
+        talkedAt = nil
+        Core.after(0.4, function()
+            if not live() then return end
+            local store = package.loaded["coop.bstore"]
+            if store and store.near() then pcall(Look.openShop, store) end
+        end)
+        return
+    end
     if authority() and talkedAt then answered(talkedAt) end
     talkedAt = nil
 end)
@@ -932,13 +991,15 @@ _G.DDSMP_LETTERS_UNDER = UNDER
 local function key(name) return tostring(Core.config[name] or "?") end
 Letters.takeover = {
     isOpen = function() return UNDER.isOpen() end,
-    near = function() return (live() and not UNDER.isOpen() and nearHim()) or UNDER.near() end,
+    -- (with the shop's turn first he does not answer the key at all: what comes after him in
+    -- the row is asked only when it is near by its own word)
+    near = function() return (live() and not UNDER.isOpen() and nearHim() and not shopFirst()) or UNDER.near() end,
     prompt = function()
-        if live() and nearHim() then return key("WardrobeKey"), "Talk" end
+        if live() and nearHim() and not shopFirst() then return key("WardrobeKey"), "Talk" end
         return UNDER.prompt()
     end,
     toggle = function()
-        if live() and not UNDER.isOpen() and nearHim() then Letters.talk() else UNDER.toggle() end
+        if live() and not UNDER.isOpen() and nearHim() and not shopFirst() then Letters.talk() else UNDER.toggle() end
     end,
     move = function(...) if UNDER.move then return UNDER.move(...) end end,
     choose = function(...) if UNDER.choose then return UNDER.choose(...) end end,

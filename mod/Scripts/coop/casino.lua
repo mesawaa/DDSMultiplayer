@@ -1807,7 +1807,8 @@ Casino.takeover = {
         pcall(function() local _, i = freeSeat() index = i end)
         return key("WardrobeKey"), index and ("Sit down, " .. SEAT_NAMES[index]) or "Sit down"
     end,
-    toggle = function() if Casino.seated then Casino.leave() else Casino.enter() end end,
+    -- (asked for away from the table, the key is nothing of the card room's)
+    toggle = function() if Casino.seated then Casino.leave() elseif live() and nearTable() then Casino.enter() end end,
     move = function() end,
     choose = function() end,
 }

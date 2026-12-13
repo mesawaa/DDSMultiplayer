@@ -278,6 +278,373 @@ local function tendAtms(q)
     end
 end
 
+---------------------------------------------------------------- the end of the work station tutorial
+
+-- When the work station tutorial ends, the game puts the tutorial away, switches every
+-- save station on and lets the police patrol, in the game whose player finished it. With
+-- one storyline the others learned only that it has ended (workStationTutorialEnded), and
+-- the step never runs again where that is set: no save station worked there and no patrol
+-- walked until the world was loaded anew. So every game does the same once its quest
+-- manager says the tutorial has ended. (With separate storylines that is the player's own.)
+local STATION = "/Game/Interactive/saveStation.saveStation_C"
+local tutorial = { addr = nil, at = 0, put = false }
+
+local function tendTutorialEnd(q)
+    if q.workStationTutorialEnded ~= true then return end
+    local addr = q:GetAddress()
+    if tutorial.addr ~= addr then tutorial.addr, tutorial.at, tutorial.put = addr, 0, false end
+    local now = os.clock()
+    if now - tutorial.at < 20 then return end
+    tutorial.at = now
+    local switched = 0
+    for _, st in ipairs(Core.actors(STATION) or {}) do
+        pcall(function()
+            if Core.alive(st) and st.saveStationActive ~= true then
+                st.saveStationActive = true
+                switched = switched + 1
+            end
+        end)
+    end
+    local patrols = false
+    pcall(function()
+        local Pop = package.loaded["coop.pop"]
+        if type(Pop) == "table" and Pop.patrolsUnlocked then
+            patrols = Pop.patrolsUnlocked()
+        else
+            local police = Repl.singleton("policeManager_C")
+            if police and police.unlockPatrolSpawning ~= true then
+                police.unlockPatrolSpawning = true
+                patrols = true
+            end
+        end
+    end)
+    if not tutorial.put then
+        tutorial.put = true
+        pcall(function()
+            local t = q.workStationTutorial
+            if valid(t) and Core.alive(t) then t:AnihilateTutorial() end
+        end)
+    end
+    if switched > 0 or patrols then
+        Facts.stats.tutorial = (Facts.stats.tutorial or 0) + 1
+        log("Facts: the work station tutorial has ended in this world; %d save station(s) switched on here%s", switched, patrols and ", police patrols unlocked" or "")
+    end
+end
+
+---------------------------------------------------------------- the laundering call
+
+-- Deposits of cash count up in the bank computer (illegalIncomeTotal, shared with the
+-- money). Every game looks at that number on a timer; the first one to find it at its
+-- limit sets it to -100 for good and has Eddie call about laundering, in that game alone.
+-- The others learned of the -100 only: no call, no word of Gerard, and from then on the
+-- cash machines take no deposit. So a game whose own story has been through the bank
+-- step, finds the limit used up and has not heard that call, has Eddie make it (the game
+-- makes the call only once however often it is asked). With one storyline the call of
+-- the game that reached the limit counts for everybody (coop/calls.lua): the others wait
+-- for it and call only if it never ends.
+local LAUNDER_CALL = 6       -- index in questManager.eddieCalls (set when the call ends)
+local launder = { addr = nil, since = nil, done = nil }
+
+local function tendLaunder(q)
+    if q.bankWasIntroduced ~= true then return end
+    local addr = q:GetAddress()
+    if launder.done == addr then return end
+    local heard = false
+    pcall(function() heard = q.eddieCalls[LAUNDER_CALL + 1] == true end)
+    if heard then
+        launder.done = addr
+        return
+    end
+    local computer = Repl.singleton("mainComputer_C")
+    local total = computer and computer.illegalIncomeTotal
+    if type(total) ~= "number" or total > -10 then
+        launder.addr = nil
+        return
+    end
+    if launder.addr ~= addr then
+        launder.addr, launder.since = addr, os.clock()
+        return
+    end
+    if os.clock() - launder.since < (Story.oneStoryline() and 90 or 12) then return end
+    launder.done = addr
+    local ok, e = pcall(function() q:eddieCallLaunder() end)
+    Facts.stats.launder = (Facts.stats.launder or 0) + 1
+    log("Facts: the deposit limit has been reached in this world; Eddie calls about laundering%s", ok and "" or (" (failed: " .. tostring(e) .. ")"))
+end
+
+-- The game that reaches the limit has the call from the game itself.
+Core.Hooks.add(QM_PATH .. ":eddieCallLaunder", function(ctx)
+    local q = ctx:get()
+    if valid(q) then launder.done = q:GetAddress() end
+end)
+
+---------------------------------------------------------------- the way into sector B
+
+-- At level 10 the game opens sector B and gives the player the two steps to find a way
+-- past the wall (and Jay's shop). The step looks at secondMapZoneUnlocked the first time
+-- it is reached and does nothing when that is set already; with separate storylines the
+-- fact is shared, so only the first player to get there had the steps. Everybody else
+-- never got them, and what follows from finishing one (the next goal further north) never
+-- came either. So a player of level 10 whose own story has not had the step gets it: the
+-- game's own, with the fact put aside for the moment it looks; where the game has looked
+-- already in this session, everything the step does is done here as the game does it.
+local SECTOR_B_LEVEL = 10
+local sectorB = { addr = nil, since = nil, done = nil }
+local QUEST_TABLE = "/Game/StringTables/strTable_questTasks.strTable_questTasks"
+
+local function hadSectorB(q)
+    local had = false
+    pcall(function()
+        had = q.unlockDowntownTask == true or (tonumber(q.sectorBTaskID) or 0) > 0 or (tonumber(q.sectorBTaskID2) or 0) > 0
+    end)
+    return had
+end
+
+local HINT_TABLE = "/Game/StringTables/strTable_gameHints.strTable_gameHints"
+local QUICK_TABLE = "/Game/StringTables/strTable_QuickHints.strTable_QuickHints"
+
+local function tableText(tableName, key)
+    local lib = StaticFindObject("/Script/Engine.Default__KismetTextLibrary")
+    return lib:TextFromStringTable(FName(tableName), key)
+end
+local function questText(key) return tableText(QUEST_TABLE, key) end
+
+local function tendSectorB(q)
+    if q.secondMapZoneUnlocked ~= true then return end
+    local addr = q:GetAddress()
+    if sectorB.done == addr then return end
+    if hadSectorB(q) then
+        sectorB.done = addr
+        return
+    end
+    local stats = Repl.singleton("statisticsManager_C")
+    local level = stats and tonumber(stats.playerLevel) or 0
+    if level < SECTOR_B_LEVEL then return end
+    -- (a moment after arriving: the player's own story has to be in place first)
+    if sectorB.addr ~= addr then
+        sectorB.addr, sectorB.since = addr, os.clock()
+        return
+    end
+    if os.clock() - sectorB.since < 15 then return end
+    sectorB.done = addr
+    pcall(function()
+        q.secondMapZoneUnlocked = false
+        q:forceUnlockSecondZone()
+    end)
+    pcall(function() q.secondMapZoneUnlocked = true end)
+    local how = "the game's own step"
+    if not hadSectorB(q) then
+        -- what the game's step does, in its order: the tip, the two ways past the wall,
+        -- Jay's shop, the police manager's place, the word about the blockades, the hint
+        how = "added here"
+        local function part(what, fn)
+            local ok, e = pcall(fn)
+            if not ok then
+                how = "added here, without " .. what
+                log("Facts: sector B, %s: %s", what, tostring(e))
+            end
+        end
+        local function task(numberName, name, desc, xp, action, marker, at, markerName, markerDesc)
+            local out = {}
+            q:createNewTask(name, desc, xp, action, marker, at, markerName, markerDesc, false, -1, false, out)
+            local id = tonumber(out.AssignedID)
+            if id and id > 0 then q[numberName] = id end
+        end
+        local none = { X = 0, Y = 0, Z = 0 }
+        part("the tip", function() q:newGameTip(tableText(HINT_TABLE, "GAME-TIP-SECTOR-B-TITLE"), tableText(HINT_TABLE, "GAME-TIP-SECTOR-B-DESC")) end)
+        part("the first way", function()
+            task("sectorBTaskID", questText("TASK-THEWALL-NAM"), questText("TASK-THEWALL-ROUT-01-DESC"), 300.0, "taskUnlockDowntown", false, none, FText(""), FText(""))
+        end)
+        part("the second way", function()
+            task("sectorBTaskID2", questText("TASK-THEWALL-NAM"), questText("TASK-THEWALL-ROUT-02-DESC"), 400.0, "taskUnlockDowntown", false, none, FText(""), FText(""))
+        end)
+        part("Jay's shop", function()
+            task("jayShopTaskID", questText("TASK-JAY-NAM"), questText("TASK-JAY-DESC"), 200.0, "", true, { X = 16180.0, Y = -7690.0, Z = 130.0 },
+                questText("TASK-JAY-NAM"), questText("TASK-JAY-MARKER-DESC"))
+        end)
+        part("the police manager", function()
+            local police = Repl.singleton("policeManager_C")
+            if police then police:K2_SetActorLocationAndRotation({ X = 7532.0, Y = -10295.0, Z = 210.0 }, { Pitch = 0, Yaw = 0, Roll = 0 }, false, {}, true) end
+        end)
+        part("the narration", function() q:newNarrationEvent("BLOCKADES") end)
+        part("the hint", function() q:quickHint(tableText(QUICK_TABLE, "QUICK-HINT-SECTOR-B"), 0) end)
+    end
+    Facts.stats.sectorB = (Facts.stats.sectorB or 0) + 1
+    log("Facts: sector B was open in this world before your story got there; its steps are yours now (%s; tasks %s, %s and Jay's %s)", how,
+        tostring(q.sectorBTaskID), tostring(q.sectorBTaskID2), tostring(q.jayShopTaskID))
+end
+
+---------------------------------------------------------------- the first hideout
+
+-- "Rent a hideout" is completed by the apartment manager the first time a hideout is
+-- rented, and the manager remembers that it did (firstOneRented, shared with the
+-- hideouts). With separate storylines the first player to rent had the step; for everybody
+-- after them the manager stayed silent: the step stayed open, and what follows from it
+-- (furniture mode and its step) never came. So when this game's player rents a hideout
+-- and their own story has that step open, the story is told as the manager tells it.
+local HOMES = "/Game/AppartmentSystem/appartmentManager.appartmentManager_C"
+local rented = nil          -- where this player rented while the step was not theirs yet
+
+local function firstRent(q, at)
+    if q.firstApartmentRented == true then return true end
+    local id = tonumber(q.rentHideoutTaskID) or 0
+    if id <= 0 then return false end
+    local ok, e = pcall(function() q:rentedFirstApartment(at) end)
+    Facts.stats.rent = (Facts.stats.rent or 0) + 1
+    log("Facts: your first hideout is rented; the story's step for it is done%s", ok and "" or (" (failed: " .. tostring(e) .. ")"))
+    return true
+end
+
+Core.Hooks.add(HOMES .. ":rentBoostRespect", function(ctx)
+    if not on() or Story.oneStoryline() then return end
+    local m = ctx:get()
+    if not valid(m) then return end
+    local at = nil
+    pcall(function()
+        local l = m.appartmentList[m.curViewedAppartment + 1]:K2_GetActorLocation()
+        at = { X = l.X, Y = l.Y, Z = l.Z }
+    end)
+    if not at then return end
+    -- (after the manager's own word, which comes in the same breath for the first of all)
+    Core.after(4, function()
+        local q = Repl.singleton(QM)
+        if not q or not on() then return end
+        local ok, done = pcall(firstRent, q, at)
+        if ok and not done then rented = at end
+    end)
+end)
+
+local function tendRent(q)
+    if not rented then return end
+    local ok, done = pcall(firstRent, q, rented)
+    if ok and done then rented = nil end
+end
+
+---------------------------------------------------------------- the first territory
+
+-- The steps to mark a wall and to hand out a sample come when a player unlocks the first
+-- area of the old town in Shady Comm. An area is unlocked once for everybody, so with
+-- separate storylines only the player who did it had those steps. A player whose own
+-- story has come as far (the work station tutorial is behind them) and finds the area
+-- unlocked gets them as the game gives them.
+local FIRST_AREA = "OLD_TOWN02"
+local territory = { addr = nil, since = nil, done = nil }
+
+local function firstAreaUnlocked()
+    local areas = Repl.singleton("saleAreaManager_C")
+    if not areas then return false end
+    local unlocked = false
+    pcall(function()
+        for i = 1, areas.saleAreaStrings:GetArrayNum() do
+            if areas.saleAreaStrings[i]:ToString() == FIRST_AREA then
+                unlocked = areas.saleAreaUnlocked[i] == true
+                return
+            end
+        end
+    end)
+    return unlocked
+end
+
+local function tendTerritory(q)
+    local addr = q:GetAddress()
+    if territory.done == addr then return end
+    if q.gainTerritory == true then
+        territory.done = addr
+        return
+    end
+    if q.workStationTutorialEnded ~= true or not firstAreaUnlocked() then
+        territory.addr = nil
+        return
+    end
+    if territory.addr ~= addr then
+        territory.addr, territory.since = addr, os.clock()
+        return
+    end
+    if os.clock() - territory.since < 15 then return end
+    territory.done = addr
+    local ok, e = pcall(function() q:taskGainTerritory() end)
+    Facts.stats.territory = (Facts.stats.territory or 0) + 1
+    log("Facts: the first area was unlocked in this world before your story got there; its steps are yours now%s", ok and "" or (" (failed: " .. tostring(e) .. ")"))
+end
+
+---------------------------------------------------------------- the first own order
+
+-- The work station step comes when the package of a player's first own order from Eddie
+-- has been collected: the order's object tells the quest manager of its game which task
+-- that package is (firstOwnOrderReceived, once), and closing that task brings the step.
+-- In a shared world a guest's order is handed to the host (coop/eddie.lua), so it was the
+-- host's quest manager that was told, about a package that was not the host's, and the
+-- guest's never was: the guest got no work station step, and the host, whose one telling
+-- was used up, got none from its own first order either. So each game looks after it
+-- here. A player who has made the first order and has no work station step yet takes the
+-- next package of Eddie's as the one that counts; when that package's task is closed and
+-- the game has not brought the step by itself, it is asked for. A quest manager that was
+-- told of a package before its player got as far forgets it again.
+local WORK_STATION = "TASK-WORK-STATION-DESC"
+local firstOrder = { addr = nil, closedAt = nil, askedAt = 0, asked = 0, done = nil }
+
+local function taskClosed(q, id)
+    local ok, v = pcall(function() return q.taskCompleted[id + 1] == true or q.taskFailed[id + 1] == true end)
+    return ok and v == true
+end
+
+local function ownWorkStationStep(q)
+    local n = 0
+    pcall(function() n = q.taskNames:GetArrayNum() end)
+    local hidden = Story.hidden()
+    for id = n - 1, 0, -1 do
+        if not Story.foreign[id] and hidden[id] == nil and Story.stepKey(q, id) == WORK_STATION then return true end
+    end
+    return false
+end
+
+local function tendFirstOrder(q)
+    local addr = q:GetAddress()
+    if firstOrder.done == addr then return end
+    if firstOrder.addr ~= addr then firstOrder = { addr = addr, closedAt = nil, askedAt = 0, asked = 0, done = nil } end
+    if q.workStationTutorialEnded == true or ownWorkStationStep(q) then
+        firstOrder.done = addr
+        if firstOrder.asked > 0 then log("Facts: the work station step is there") end
+        return
+    end
+    local made = tonumber(q.firstDopeOrderTaskID) or 0        -- "order merchandise from Eddie"
+    local id = tonumber(q.firstOwnOrderTaskID) or 0
+    if made <= 0 or not taskClosed(q, made) then
+        if id > 0 then
+            q.firstOwnOrderTaskID = 0
+            log("Facts: the package of task %d is another player's order; this player's story has not come to its first order yet", id)
+        end
+        return
+    end
+    local Eddie = package.loaded["coop.eddie"]
+    local package_ = type(Eddie) == "table" and tonumber(Eddie.lastPackage) or nil
+    if id <= 0 or (id < made and taskClosed(q, id)) then
+        firstOrder.closedAt = nil
+        if package_ and package_ > made and not taskClosed(q, package_) then
+            q.firstOwnOrderTaskID = package_
+            q.firstOwnOrderWasReceived = true
+            log("Facts: the package of task %d counts as your first own order; collecting it brings the work station step", package_)
+        end
+        return
+    end
+    if not taskClosed(q, id) then
+        firstOrder.closedAt = nil
+        return
+    end
+    -- the package has been collected: the game brings the step itself where it closed
+    -- the task in this game; a moment for that, then it is asked for
+    local now = os.clock()
+    if not firstOrder.closedAt then
+        firstOrder.closedAt = now
+        return
+    end
+    if now - firstOrder.closedAt < 8 or now - firstOrder.askedAt < 40 or firstOrder.asked >= 5 then return end
+    firstOrder.askedAt, firstOrder.asked = now, firstOrder.asked + 1
+    local ok, e = pcall(function() q:workStationTask() end)
+    Facts.stats.firstOrder = (Facts.stats.firstOrder or 0) + 1
+    log("Facts: the package of your first own order has been collected; the work station step is asked for%s", ok and "" or (" (failed: " .. tostring(e) .. ")"))
+end
+
 ---------------------------------------------------------------- what the story unlocks on the player
 
 -- Furniture mode, the work station, spraying and waiting are switches on the player
@@ -373,6 +740,12 @@ local function reset()
     unlock = { world = 0, guests = {}, sent = nil, sentAt = 0, rentedAt = 0 }
     sectorC = { addr = nil, since = nil, done = nil }
     atm.addr, atm.done, atm.at = nil, false, 0
+    launder = { addr = nil, since = nil, done = nil }
+    tutorial = { addr = nil, at = 0, put = false }
+    territory = { addr = nil, since = nil, done = nil }
+    firstOrder = { addr = nil, closedAt = nil, askedAt = 0, asked = 0, done = nil }
+    rented = nil
+    sectorB = { addr = nil, since = nil, done = nil }
     ballena = { own = false, borrowed = false, mark = nil, world = false, guests = {}, sentOwn = nil, sentAt = 0, sentWorld = nil, told = false }
 end
 
@@ -402,6 +775,14 @@ Core.every(3, function()
     if not ok then log("Facts: %s", tostring(e)) end
     ok, e = pcall(tendBadAsia)
     if not ok then log("Facts: %s", tostring(e)) end
+    if not Story.oneStoryline() then
+        ok, e = pcall(tendSectorB, q)
+        if not ok then log("Facts: %s", tostring(e)) end
+        ok, e = pcall(tendTerritory, q)
+        if not ok then log("Facts: %s", tostring(e)) end
+        ok, e = pcall(tendRent, q)
+        if not ok then log("Facts: %s", tostring(e)) end
+    end
 end)
 
 -- (any storyline setting)
@@ -411,6 +792,15 @@ Core.every(5, function()
     if not q then return end
     local ok, e = pcall(tendAtms, q)
     if not ok then log("Facts: %s", tostring(e)) end
+    ok, e = pcall(tendLaunder, q)
+    if not ok then log("Facts: %s", tostring(e)) end
+    ok, e = pcall(tendTutorialEnd, q)
+    if not ok then log("Facts: %s", tostring(e)) end
+    -- (with one storyline the story is the host's quest manager)
+    if not Story.oneStoryline() or World.role == "host" then
+        ok, e = pcall(tendFirstOrder, q)
+        if not ok then log("Facts: %s", tostring(e)) end
+    end
 end)
 
 function Facts.state() return { sectorC = sectorC, ballena = ballena, atm = atm } end

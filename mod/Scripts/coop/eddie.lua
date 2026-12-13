@@ -289,6 +289,7 @@ Core.Hooks.add(ORDER .. ":spawnOrderPackage", function(ctx)
             local l = container:K2_GetActorLocation()
             -- ("t" is taken: it carries the kind of every message)
             local data = { k = Repl.key(container), task = container.retrieveTaskID, nm = name, x = l.X, y = l.Y, z = l.Z }
+            if (tonumber(data.task) or 0) > 0 then Eddie.lastPackage = tonumber(data.task) end
             for _, id in ipairs(World.targets()) do Net.send("epkg", data, id) end
             log("Eddie: a package was put into '%s'; the others were told", name)
         end)
@@ -303,6 +304,7 @@ Net.on("epkg", function(sender, data)
     local Story = package.loaded["coop.story"]
     if Story and Story.shareDrop and type(data.k) == "string" then Story.shareDrop(data.k) end
     local task = tonumber(data.task)
+    if task and task > 0 then Eddie.lastPackage = task end
     if task and task > 0 and not packages[task] and tonumber(data.x) then
         packages[task] = Hud.mapMarker("Dead drop package", "Eddie's delivery: " .. tostring(data.nm or "dead drop"), data.x, data.y, data.z, Hud.MARKER_PLAYER)
         pcall(function() World.player().HUD:refreshCompass() end)
@@ -331,6 +333,6 @@ World.listen("stop", function()
     for _, marker in pairs(packages) do Hud.forgetMarker(marker) end
     packages, seen, held = {}, {}, {}
 end)
-World.listen("start", function() packages, seen, held = {}, {}, {} end)
+World.listen("start", function() packages, seen, held, Eddie.lastPackage = {}, {}, {}, nil end)
 
 return Eddie

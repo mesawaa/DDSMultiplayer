@@ -505,13 +505,55 @@ end
 Avatar.HAIR_MATERIALS = HAIR_MATERIALS
 
 -- Colours the game has no material for: a game material (`from`) with other tint values
--- (M_Base_GlobalTint's channels, linear colour), made per slot as a dynamic instance.
-local TINTS = {
-    -- the yellow sports sunglasses (MI_glass_dark2) in purple; its A channel is red and
-    -- shows through, so both are set
-    MI_glass_purple = { from = "MI_glass_dark2", vectors = {
-        ["R: Primary"] = { R = 0.05, G = 0.0, B = 0.25, A = 1 }, ["A: Details 3 / Skin"] = { R = 0.05, G = 0.0, B = 0.25, A = 1 } } },
-}
+-- (the tint channels of the material, linear colour), made per slot as a dynamic instance.
+local TINTS = {}
+-- The sports sunglasses (MI_glass_dark2, yellow lenses): "R: Primary" is the lens (with a
+-- share of "A: Details 3 / Skin", so both are set), "G: Details 1" the frame. A dark value
+-- gives a black lens: the colours are bright ones.
+local function lens(id, r, g, b, frame)
+    local v = { ["R: Primary"] = { R = r, G = g, B = b, A = 1 }, ["A: Details 3 / Skin"] = { R = r, G = g, B = b, A = 1 } }
+    if frame then v["G: Details 1"] = { R = frame, G = frame, B = frame, A = 1 } end
+    TINTS[id] = { from = "MI_glass_dark2", vectors = v }
+end
+lens("MI_glass_purple", 0.45, 0.0, 0.9)
+lens("MI_glass_lblue", 0.0, 0.2, 1.0)
+lens("MI_glass_lgreen", 0.03, 0.75, 0.08)
+lens("MI_glass_lred", 0.9, 0.02, 0.02)
+lens("MI_glass_lpink", 1.0, 0.15, 0.55)
+lens("MI_glass_lteal", 0.0, 0.7, 0.7)
+lens("MI_glass_wblue", 0.0, 0.2, 1.0, 0.9)
+lens("MI_glass_wpurple", 0.45, 0.0, 0.9, 0.9)
+-- Amy's sports set (MI_fe_sport_Amy; dark red top, cream trousers): "R: Primary" is the
+-- T-shirt and the stripe down the leg, "B: Details 2" the hoodie, "G: Details 1" the
+-- trousers, "A: Details 3 / Skin" the hem and the cuffs.
+local function amy(id, top, trim, legs)
+    local v = { ["R: Primary"] = { R = top[1], G = top[2], B = top[3], A = 1 }, ["B: Details 2"] = { R = top[1], G = top[2], B = top[3], A = 1 },
+        ["A: Details 3 / Skin"] = { R = trim[1], G = trim[2], B = trim[3], A = 1 } }
+    if legs then v["G: Details 1"] = { R = legs[1], G = legs[2], B = legs[3], A = 1 } end
+    TINTS[id] = { from = "MI_fe_sport_Amy", vectors = v }
+end
+local DARK = { 0.04, 0.04, 0.04 }
+amy("MI_fe_sport_Amy_teal", { 0.02, 0.45, 0.5 }, { 0.0, 0.75, 0.8 })
+amy("MI_fe_sport_Amy_purple", { 0.3, 0.05, 0.6 }, { 0.6, 0.2, 1.0 })
+amy("MI_fe_sport_Amy_blue", { 0.05, 0.15, 0.7 }, { 0.1, 0.4, 1.0 })
+amy("MI_fe_sport_Amy_pink", { 1.0, 0.25, 0.5 }, { 1.0, 0.5, 0.7 })
+amy("MI_fe_sport_Amy_black", { 0.03, 0.03, 0.03 }, { 0.8, 0.02, 0.02 }, DARK)
+amy("MI_fe_sport_Amy_green", { 0.05, 0.4, 0.1 }, { 0.3, 0.9, 0.2 }, DARK)
+amy("MI_fe_sport_Amy_gold", { 0.9, 0.6, 0.02 }, { 1.0, 0.8, 0.1 }, DARK)
+amy("MI_fe_sport_Amy_white", { 0.9, 0.9, 0.9 }, { 0.9, 0.02, 0.02 }, DARK)
+-- The yellow jacket with a scarf (MI_casual_jacket_01): "R: Primary" is the jacket (the game
+-- leaves it at no strength: the yellow is the picture's own), "A: Details 3 / Skin" the scarf.
+local function jacket(id, r, g, b, scarf)
+    local v = { ["R: Primary"] = { R = r, G = g, B = b, A = 1 } }
+    if scarf then v["A: Details 3 / Skin"] = { R = scarf[1], G = scarf[2], B = scarf[3], A = 1 } end
+    TINTS[id] = { from = "MI_casual_jacket_01", vectors = v }
+end
+jacket("MI_casual_jacket_01_bluegrey", 0.16, 0.24, 0.38)
+jacket("MI_casual_jacket_01_red", 0.55, 0.04, 0.04)
+jacket("MI_casual_jacket_01_cream", 0.85, 0.78, 0.6)
+jacket("MI_casual_jacket_01_green", 0.06, 0.28, 0.1)
+jacket("MI_casual_jacket_01_purple", 0.28, 0.06, 0.5)
+jacket("MI_casual_jacket_01_black", 0.03, 0.03, 0.03, { 0.6, 0.05, 0.05 })
 Avatar.TINTS = TINTS
 
 -- Which of a material's colours a cloth dyer's vat replaces: by body name without the dye

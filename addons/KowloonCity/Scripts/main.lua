@@ -34,6 +34,7 @@ end
 local function ok(o) return o ~= nil and pcall(function() return o:IsValid() end) and o:IsValid() end
 
 local cache = {}
+OBJ_AT = {}           -- when what a search found was found (a global: the main chunk has no room for a local)
 local obj
 local curWorld = nil
 local holder = nil      -- an unseen actor on which painted materials are made
@@ -72,9 +73,13 @@ end
 obj = function(path)
     local o = cache[path]
     if o == false then return nil end
-    -- (kept as it was found: a painted material, which the kinds' unseen actors wear, or what only a search
-    -- of the engine's objects finds, which is never an asset)
-    if o ~= nil and o ~= true and ok(o) then return o end
+    -- (kept as it was found: a painted material, which the kinds' unseen actors wear, or a part of the engine
+    -- itself, which is never freed. What only a search of the engine's objects finds is kept for two seconds:
+    -- the search is slow, and a reference kept longer can point at freed memory)
+    if o ~= nil and o ~= true and ok(o) then
+        if path:find("|", 1, true) or path:sub(1, 8) == "/Script/" then return o end
+        if os.clock() - (OBJ_AT[path] or -10) < 2 then return o end
+    end
     o = nil
     if path:find("|", 1, true) then
         pcall(function() o = painted(path) end)
@@ -94,6 +99,7 @@ obj = function(path)
     if cache[path] == true then return nil end
     o = StaticFindObject(path)
     cache[path] = ok(o) and o or false
+    OBJ_AT[path] = os.clock()
     return cache[path] or nil
 end
 
@@ -300,6 +306,26 @@ local walkmap = nil    -- the ways people walk (city.walk), read when first want
 -- (what takes each part out of the world; one table, as the main chunk is at Lua's limit of 200 locals)
 local OFF = {}
 
+-- A kind's model is asked for by its name again right before it is set on anything: a kept reference can
+-- point at freed memory while it still passes for good, and setting such a model ends the game. Said in
+-- the log when the kept one was no longer the game's.
+function OFF.fresh(k, where)
+    if not k.path then return end
+    local now = nil
+    pcall(function() now = LoadAsset(k.path) end)
+    if not ok(now) then return end
+    local a = addressOf(now)
+    if k.addr and a ~= k.addr then
+        OFF.staleSaid = (OFF.staleSaid or 0) + 1
+        if OFF.staleSaid <= 20 then
+            log("a kept model was not the game's any more (%s): %s, taken anew (its keeper %s)", where, k.path,
+                k.kept and "was made" or "was not made")
+        end
+        k.kept = false
+    end
+    k.mesh, k.addr = now, a
+end
+
 local function drop()
     local s = st
     OFF.doors()
@@ -496,8 +522,9 @@ local function kindOf(s, v)
     for i = 12, #v do key = key .. "," .. v[i] end
     local k = st.kinds[key]
     if k then return k end
-    k = { key = key, mesh = obj(s.meshes[v[1] + 1]), mats = {}, inst = true, wall = v[11] == 1 }
+    k = { key = key, mesh = obj(s.meshes[v[1] + 1]), mats = {}, inst = true, wall = v[11] == 1, path = s.meshes[v[1] + 1] }
     if k.mesh then
+        k.addr = addressOf(k.mesh)
         for slot = 0, 7 do
             local want = v[12 + slot]
             local m = nil
@@ -533,6 +560,7 @@ local function actor(world, v, k)
     local a = mine(world:SpawnActor(SMA, { X = v[2], Y = v[3], Z = v[4] }, { Pitch = v[5], Yaw = v[6], Roll = v[7] }))
     a:SetMobility(2)
     local c = a.StaticMeshComponent
+    OFF.fresh(k, "a piece")
     c:SetStaticMesh(k.mesh)
     if k.wall then pcall(sprayable, c) end
     for slot, m in pairs(k.mats) do c:SetMaterial(slot, m) end
@@ -545,7 +573,9 @@ end
 -- freed memory when its group comes back. One unseen actor per kind, far below the map, wears them for as
 -- long as the city is in.
 local function keep(world, k)
-    if k.kept or not k.mesh then return end
+    if not k.mesh then return end
+    OFF.fresh(k, "its keeper")
+    if k.kept then return end
     k.kept = true
     local a = mine(world:SpawnActor(SMA, { X = 0, Y = 0, Z = -90000 }, { Pitch = 0, Yaw = 0, Roll = 0 }))
     a:SetMobility(2)
@@ -572,6 +602,7 @@ local function instance(world, g, live, v, k, carrierClass)
         if g.unseen then a:SetActorHiddenInGame(true) end
         local ism = a.InstancedStaticMesh
         ism:ClearInstances()
+        OFF.fresh(k, "a carrier")
         ism:SetStaticMesh(k.mesh)
         if k.wall then pcall(sprayable, ism) end
         for slot = 0, 7 do
@@ -1742,6 +1773,7 @@ local function doorMake(world, s, d)
     if not k or k.bad then d.bad = true return end
     if not k.mesh or not ok(k.mesh) then
         k.mesh, k.mats, k.kept = obj(s.meshes[k[1] + 1]), {}, false
+        k.path, k.addr = s.meshes[k[1] + 1], k.mesh and addressOf(k.mesh) or nil
         if not k.mesh then
             k.bad, d.bad = true, true
             log("door model missing: %s", tostring(s.meshes[k[1] + 1]))
@@ -1752,6 +1784,7 @@ local function doorMake(world, s, d)
             if m then k.mats[0] = m end
         end
     end
+    k.path = k.path or s.meshes[k[1] + 1]
     keep(world, k)
     d.ang = d.rest
     local loc, rot = doorPose(d, k, d.ang)

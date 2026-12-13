@@ -69,8 +69,20 @@ function Dyn.isInteractive(actor)
     return ok and result == true and not DENY[actor:GetClass():GetFName():ToString()]
 end
 
+-- Objects a module of the mod makes for this game only (a stall's safe: every game makes its
+-- own from what the stall holds): never copied to the other games.
+local localOnly = {}             -- address of the actor -> true, until it has been looked at
+function Dyn.keepLocal(actor)
+    pcall(function() localOnly[actor:GetAddress()] = true end)
+end
+
 local function eligible(actor)
     if not Core.alive(actor) or isPawn(actor) or not Dyn.isInteractive(actor) then return false end
+    local address = actor:GetAddress()
+    if localOnly[address] then
+        localOnly[address] = nil
+        return false
+    end
     if Repl.ramaComponent(actor) == nil then return false end
     local player = World.player()
     if not player then return false end
