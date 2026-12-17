@@ -3011,6 +3011,9 @@ local function step()
     cost.n = cost.n + 1
     local c00 = os.clock()
     local p = player()
+    -- (far from the city: the loop steps ten times a second instead of every frame, see below)
+    cost.far = false
+    if p then pcall(function() cost.far = not inBox(p:K2_GetActorLocation(), 6000) end) end
     -- a room is being shown from afar: the city is built round it, and nothing else of it runs meanwhile
     local showing = false
     if not p then
@@ -3359,10 +3362,12 @@ end
 -- The loop is called several times within one frame of the game when the frames are long; a step does
 -- nothing new until the world has moved on, so there is one step per STEP_GAP at most (cmd.txt is looked for
 -- four times a second). (Kept in a table: the script's main part is at the engine's limit of 200 names.)
-cost.gap, cost.stepAt, cost.cmdAt = 0.012, 0, 0
+-- More than 60 m outside the city's box nothing of it is near enough to need a step every frame
+-- (from the old town it cost half a millisecond a frame): one step a tenth of a second then.
+cost.gap, cost.stepAt, cost.cmdAt, cost.farGap = 0.012, 0, 0, 0.1
 LoopInGameThreadWithDelay(1, function()
     local c0 = os.clock()
-    if c0 - cost.stepAt < cost.gap then return false end
+    if c0 - cost.stepAt < (cost.far and cost.farGap or cost.gap) then return false end
     cost.stepAt = c0
     if c0 - cost.cmdAt >= 0.25 then
         cost.cmdAt = c0

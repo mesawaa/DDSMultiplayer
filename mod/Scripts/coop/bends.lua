@@ -1429,8 +1429,12 @@ local function tick()
     if next(S.areas) == nil then return end
     local sam = manager()
     if not valid(sam) or S.cut then return end
-    if not ensureRows() then return end
-    if not ensureEntries(sam) then return end
+    local okr, rows = Core.timed("  bends rows", ensureRows)
+    if not okr then error(rows, 0) end
+    if not rows then return end
+    local oke, entries = Core.timed("  bends entries", ensureEntries, sam)
+    if not oke then error(entries, 0) end
+    if not entries then return end
     -- an area that has just come into the world is given what the save's record holds of it
     local fresh = nil
     for _, z in ipairs(here()) do
@@ -1440,28 +1444,29 @@ local function tick()
         end
     end
     if fresh then restore(sam, sales(), fresh) end
-    unlock(sam)
-    local okn, en = pcall(clients, sam)
+    local oku, eu = Core.timed("  bends unlock", unlock, sam)
+    if not oku then error(eu, 0) end
+    local okn, en = Core.timed("  bends clients", clients, sam)
     if not okn then log("Bends: clients: %s", tostring(en)) end
     if now >= (S.awardAt or 0) then
         S.awardAt = now + 30
-        pcall(award, sam)
+        Core.timed("  bends award", award, sam)
     end
     local ok, e = true, nil
     if S.active then
-        local okp, ep = pcall(checkpoint, player)
+        local okp, ep = Core.timed("  bends checkpoint", checkpoint, player)
         if not okp then log("Bends: checkpoint: %s", tostring(ep)) end
-        pcall(people, player)
-        local okc, ec = pcall(cellar)
+        Core.timed("  bends people", people, player)
+        local okc, ec = Core.timed("  bends cellar", cellar)
         if not okc then log("Bends: cellar: %s", tostring(ec)) end
-        ok, e = pcall(music, player)
+        ok, e = Core.timed("  bends music", music, player)
         if not ok then log("Bends: music: %s", tostring(e)) end
     end
-    ok, e = pcall(hideout)
+    ok, e = Core.timed("  bends hideout", hideout)
     if not ok then log("Bends: hideout: %s", tostring(e)) end
-    ok, e = pcall(gateHideouts, sam)
+    ok, e = Core.timed("  bends hideouts by area", gateHideouts, sam)
     if not ok then log("Bends: hideouts by area: %s", tostring(e)) end
-    ok, e = pcall(mapNames, player)
+    ok, e = Core.timed("  bends map names", mapNames, player)
     if not ok then log("Bends: the map's names: %s", tostring(e)) end
 end
 

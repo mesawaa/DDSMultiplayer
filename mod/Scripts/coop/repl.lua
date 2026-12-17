@@ -128,7 +128,19 @@ local function propsOf(obj)
                 local key = name:lower()
                 if not map[key] then
                     local ok, ex = pcall(exporterFor, p)
-                    map[key] = { prop = p, name = name, export = ok and ex or nil }
+                    local entry = { prop = p, name = name, export = ok and ex or nil }
+                    if ok and ex and typeName(p) == "ArrayProperty" then
+                        local oki, inner = pcall(function() return exporterFor(p:GetInner()) end)
+                        if oki then
+                            entry.inner = inner
+                            -- (elements that are numbers or true/false: kept as values, see exportPlain)
+                            local okt, it = pcall(function() return typeName(p:GetInner()) end)
+                            entry.plain = inner == number or (okt and it == "BoolProperty")
+                            -- (a struct element is slow to read: fewer of them are looked at again each time)
+                            entry.turn = (okt and it == "StructProperty") and 24 or 160
+                        end
+                    end
+                    map[key] = entry
                 end
             end)
         end)
@@ -158,16 +170,126 @@ function Repl.propertyNames(obj)
     return out
 end
 
+-- Arrays that mostly grow (the sales manager keeps one element per order, the quest manager
+-- one per task, the phone one per message) are read element by element into a kept list:
+-- an export reads only the elements that are new, the first one, the last few and a few
+-- more in turn. When any of those differs from the kept text (an element changed, or one
+-- was taken out and the rest moved up) the whole array is read again. In a long save the
+-- orders alone were 1.1 MB of text, read in full every second. (A change in the middle of
+-- a long list is so seen within a few reads: about n / 160 of them, n / 24 for structs.)
+Repl.growing = {}       -- lower-case variable name -> true
+local growingKept = {}  -- holder address .. ":" .. name -> { n, texts, turn }
+local GROWING_MIN, GROWING_TAIL, GROWING_TURN = 48, 6, 24
+
+-- Long arrays of numbers or true/false values: reading the values is quick, writing them out
+-- as text is not (a thousand numbers formatted, every second, for each of the sales
+-- manager's per-order arrays). The values are kept with their text; the text is written
+-- again only when a value changed.
+local plainKept = {}    -- holder address .. ":" .. name -> { n, values, text }
+
+function Repl.forgetGrowing() growingKept, plainKept = {}, {} end
+
+local function exportPlain(holder, entry)
+    local arr = holder[entry.name]
+    local n = arr:GetArrayNum()
+    if n < GROWING_MIN then return entry.export(arr) end
+    local key = tostring(holder:GetAddress()) .. ":" .. entry.name
+    local kept = plainKept[key]
+    local old = kept and kept.n == n and kept.values or nil
+    local values = old and nil or {}
+    local i = 0
+    arr:ForEach(function(_, elem)
+        i = i + 1
+        local v = elem:get()
+        if old then
+            if old[i] ~= v then
+                values = table.move(old, 1, i - 1, 1, {})
+                values[i] = v
+                old = nil
+            end
+        else
+            values[i] = v
+        end
+    end)
+    if old and i == n then return kept.text end
+    if values == nil then values = {} end
+    local inner, parts = entry.inner, {}
+    for k = 1, i do
+        local text = inner(values[k])
+        if text == nil then plainKept[key] = nil return nil end
+        parts[k] = text
+    end
+    local text = "(" .. table.concat(parts, ",") .. ")"
+    plainKept[key] = { n = i, values = values, text = text }
+    return text
+end
+
+local function exportGrowing(holder, entry)
+    local arr = holder[entry.name]
+    local n = arr:GetArrayNum()
+    if n < GROWING_MIN then return entry.export(arr) end
+    local key = tostring(holder:GetAddress()) .. ":" .. entry.name
+    local kept = growingKept[key]
+    if not kept or n < kept.n then
+        kept = { n = 0, texts = {}, turn = 0 }
+        growingKept[key] = kept
+    end
+    local again = { [1] = true }
+    for i = math.max(1, kept.n - GROWING_TAIL + 1), kept.n do again[i] = true end
+    for _ = 1, math.min(entry.turn or GROWING_TURN, kept.n) do
+        kept.turn = kept.turn % kept.n + 1
+        again[kept.turn] = true
+    end
+    local inner, texts, old = entry.inner, kept.texts, kept.n
+    local bad, shifted, i = false, false, 0
+    arr:ForEach(function(_, elem)
+        i = i + 1
+        if i > old or again[i] then
+            local text = inner(elem:get())
+            if text == nil then
+                bad = true
+            else
+                if i <= old and texts[i] ~= text then shifted = true end
+                texts[i] = text
+            end
+        end
+    end)
+    if bad or i ~= n then
+        growingKept[key] = nil
+        return bad and nil or entry.export(arr)
+    end
+    if shifted then
+        growingKept[key] = nil
+        return exportGrowing(holder, entry)
+    end
+    -- (the same text as last time when nothing was added: no new megabyte string every second)
+    if n == old and kept.text then return kept.text end
+    kept.n = n
+    kept.text = "(" .. table.concat(texts, ",", 1, n) .. ")"
+    return kept.text
+end
+
 -- Exports the named variables of obj. Returns name -> text; unsupported or unreadable
 -- variables are left out. Names are matched without regard to case, like the game's own
--- save system does (its lists say "quantity" where the property is "Quantity").
-function Repl.export(obj, names)
+-- save system does (its lists say "quantity" where the property is "Quantity"). `fresh`
+-- reads every element again, past the kept lists.
+function Repl.export(obj, names, fresh)
     local out = {}
     for _, name in ipairs(names) do
         local holder, var = resolve(obj, name)
-        local entry = holder and propsOf(holder)[var:lower()] or nil
+        local lower = var:lower()
+        local entry = holder and propsOf(holder)[lower] or nil
         if entry and entry.export then
-            local ok, text = pcall(function() return entry.export(holder[entry.name]) end)
+            local ok, text
+            if fresh then
+                ok, text = pcall(function() return entry.export(holder[entry.name]) end)
+            elseif entry.inner and Repl.growing[lower] then
+                ok, text = pcall(exportGrowing, holder, entry)
+            elseif entry.plain then
+                ok, text = pcall(exportPlain, holder, entry)
+            else
+                ok, text = pcall(function() return entry.export(holder[entry.name]) end)
+            end
             if ok and text ~= nil then out[name] = text end
         end
     end
@@ -428,23 +550,35 @@ end
 function Repl.splitArray(text)
     local out = {}
     if type(text) ~= "string" or #text < 2 or text == "()" then return out end
-    local depth, inQuote, start = 0, false, 2
+    -- (jumps from one bracket, comma or quote to the next: a long text went character by
+    -- character before, a sixth of a second for the sales manager's orders)
+    local find, byte = string.find, string.byte
+    local depth, start = 0, 2
     local i, n = 2, #text - 1
-    while i <= n do
-        local c = text:sub(i, i)
-        if inQuote then
-            if c == "\\" then i = i + 1 elseif c == '"' then inQuote = false end
-        elseif c == '"' then
-            inQuote = true
-        elseif c == "(" then
-            depth = depth + 1
-        elseif c == ")" then
-            depth = depth - 1
-        elseif c == "," and depth == 0 then
-            out[#out + 1] = text:sub(start, i - 1)
-            start = i + 1
+    while true do
+        local j = find(text, '[(),"]', i)
+        if not j or j > n then break end
+        local c = byte(text, j)
+        if c == 34 then
+            -- a quoted string: to its closing quote (a backslash escapes the next character)
+            local k = j + 1
+            while true do
+                local q = find(text, '["\\]', k)
+                if not q then k = n + 1 break end
+                if byte(text, q) == 92 then k = q + 2 else k = q + 1 break end
+            end
+            i = k
+        else
+            if c == 40 then
+                depth = depth + 1
+            elseif c == 41 then
+                depth = depth - 1
+            elseif depth == 0 then
+                out[#out + 1] = text:sub(start, j - 1)
+                start = j + 1
+            end
+            i = j + 1
         end
-        i = i + 1
     end
     out[#out + 1] = text:sub(start, n)
     return out

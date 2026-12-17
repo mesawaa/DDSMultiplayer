@@ -1,13 +1,15 @@
-DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.2
-================================================================
+DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.3-test1
+======================================================================
+
+A TEST BUILD: not a release. Everybody who plays together needs this zip.
 
 One install: the co-op mod with the new sector (The Bends), and Kowloon City,
 a walled city south of the port (a second mod in this zip, KowloonCity).
 
 Windows only. You need Drug Dealer Simulator on Steam, and you and the host
 must be Steam friends. Up to four can play together. Everybody must have this
-same version (v0.20.2); the mod refuses to connect different versions, and
-this one does not play with older versions.
+same version (v0.20.3-test1); the mod refuses to connect different versions,
+and this one does not play with any other version, 0.20.2 included.
 
 
 INSTALL
@@ -22,7 +24,7 @@ INSTALL
 5. Start the game from Steam.
 
 CHECK: the main menu now has a MULTIPLAYER entry below SETTINGS. Open it:
-the line under NOT IN A LOBBY starts with "Mod v0.20.2".
+the line under NOT IN A LOBBY starts with "Mod v0.20.3-test1".
 
 Updating from an older version: same steps. The installer replaces the old mod
 and keeps the songs in the mod's Music folder and what you changed in MOD
@@ -39,6 +41,14 @@ market) and "Kowloon walled city". A change counts after a restart of the game. 
 choice counts for everybody. Both are on in a fresh install. If you update
 and had changed anything in MOD OPTIONS before, both start OFF: switch them
 on there and start the game again.
+
+
+NEW SINCE 0.20.2
+----------------
+Less lag. In co-op the host no longer stops for a moment every second while
+the game's order, message and task lists are compared with the guests'
+(long saves had the worst of it), the mod's timers no longer all run in the
+same frame, and Kowloon City does less work while you are far from it.
 
 
 JOIN THE HOST

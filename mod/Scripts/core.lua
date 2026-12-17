@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.20.2"
+Core.VERSION = "0.20.3-test1"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -197,6 +197,15 @@ function Core.mark(key, seconds)
     end
     s.n, s.t = s.n + 1, s.t + seconds
     if seconds > s.max then s.max = seconds end
+end
+
+-- pcall(fn, ...) that also counts its time under `key` while the profiler is on.
+function Core.timed(key, fn, ...)
+    if not Core.profile then return pcall(fn, ...) end
+    local a = os.clock()
+    local r = table.pack(pcall(fn, ...))
+    Core.mark(key, os.clock() - a)
+    return table.unpack(r, 1, r.n)
 end
 
 function Core.profileReport(top)
@@ -679,8 +688,11 @@ end
 local timers = {}
 local tickers = {}
 
+-- The first run comes at a random point between one and two intervals from now: the files
+-- all start their timers in the same moment, and on the same phase about a hundred of them
+-- ran in one frame every two seconds.
 function Core.every(seconds, fn)
-    timers[#timers + 1] = { interval = seconds, at = os.clock() + seconds, fn = fn }
+    timers[#timers + 1] = { interval = seconds, at = os.clock() + seconds * (1 + math.random()), fn = fn }
 end
 
 function Core.after(seconds, fn)

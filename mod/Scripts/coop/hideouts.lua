@@ -34,7 +34,7 @@ Hideouts.YELLOW = { R = 1, G = 0.7157, B = 0, A = 1 }      -- the map's own colo
 
 local AREA = "/Game/Interactive/rentAppartmentArea.rentAppartmentArea_C"
 local EQ = "/Game/GUI/EquipmentShopping/EquipmentShopInterfaceWidget.EquipmentShopInterfaceWidget_C"
-local MODE = "/Game/GUI/AppartmentMode/appartmentModeWidget.appartmentModeWidget_C"
+local MODE = "/Game/AppartmentSystem/appartmentModeWidget.appartmentModeWidget_C"
 
 ---------------------------------------------------------------- what the player chose
 

@@ -129,6 +129,14 @@ end
 -- Managers: class -> { feature, interval (s), hostOnlyAll, refresh(obj, changedNames) }
 local MANAGERS = {}
 
+-- The managers' arrays of structs that only grow, one element per order, client, task or
+-- message ever made: read element by element into a kept list (see Repl.growing).
+for _, name in ipairs({ "orderListDrugOrdered", "clientsDrugAddictedData", "clientsLookData",
+    "messagesList", "messagesUsers", "messagesMine", "bankOperationsTitle", "bankOperationsSource",
+    "taskDecriptions", "taskNames", "taskCompletesQuest", "taskStringActions" }) do
+    Repl.growing[name:lower()] = true
+end
+
 local function playerWidgets()
     local player = World.player()
     if not player then return nil end
@@ -545,7 +553,9 @@ end
 -- Compares obj with its last known state and sends what changed. `full` forces sending
 -- every variable this side may send (used when a guest has just arrived).
 local function diff(id, obj, className, allHostOnly, targets, full)
+    local p0 = Core.profile and os.clock()
     local now = wire(className, Repl.export(obj, names(obj, className)))
+    if p0 then Core.mark("  read " .. className, os.clock() - p0) end
     local t = tracked[id]
     if not t then
         tracked[id] = { base = now }
@@ -580,13 +590,22 @@ local function diff(id, obj, className, allHostOnly, targets, full)
     end
     local cells, logs = nil, nil
     if count > 0 and not full and MANAGERS[className] then
+        local p1 = Core.profile and os.clock()
         local ok, c, l = pcall(managerDeltas, className, t.base, now, changed)
         if ok then cells, logs = c, l end
+        if p1 then Core.mark("  deltas " .. className, os.clock() - p1) end
     end
     tracked[id].base = now
     if count > 0 then
         sentAt[id] = os.clock()
+        local p2 = Core.profile and os.clock()
         sendTo(targets, "st", { id = id, c = className, v = changed, rows = rows, ix = cells, lg = logs })
+        if p2 then
+            local size = 0
+            for _, text in pairs(changed) do size = size + #text end
+            Core.mark("  send " .. className, os.clock() - p2)
+            Core.mark("  sent kB " .. className, size / 1e6)
+        end
         Sync.stats.sent = Sync.stats.sent + count
         vlog("Sync: sent %d var(s) of %s", count, id)
     end
@@ -775,6 +794,29 @@ end
 -- has differed twice in a row (and has nothing unsent) asks for the host's full state.
 local mismatch = {}
 
+-- The hash of one variable's text, kept until the text changes: the long ones (the orders,
+-- the tasks, the messages) hardly ever do, and hashing them byte by byte took a quarter of a
+-- second. Eight bytes are taken at a time.
+local textHashes = {}
+local unpack = string.unpack
+local function textHash(key, text)
+    local kept = textHashes[key]
+    if kept and kept.text == text then return kept.h end
+    local n = #text
+    local h, i = n, 1
+    while i + 31 <= n do
+        local a, b, c, d = unpack("<i8i8i8i8", text, i)
+        h = ((((h * 1000003) ~ a) * 1000003 ~ b) * 1000003 ~ c) * 1000003 ~ d
+        i = i + 32
+    end
+    while i <= n do
+        h = h * 1000003 ~ text:byte(i)
+        i = i + 1
+    end
+    textHashes[key] = { text = text, h = h }
+    return h
+end
+
 local function checksum(obj, className, m)
     local values = wire(className, Repl.export(obj, names(obj, className)))
     local keys = {}
@@ -784,10 +826,10 @@ local function checksum(obj, className, m)
     table.sort(keys)
     local h = 5381
     for _, name in ipairs(keys) do
-        local text = name .. "=" .. values[name]
-        for i = 1, #text do h = (h * 33 + text:byte(i)) & 0xFFFFFFFF end
+        h = h * 1000003 ~ textHash(className .. "." .. name, values[name])
+        for i = 1, #name do h = h * 31 + name:byte(i) end
     end
-    return h, values
+    return h & 0xFFFFFFFF, values
 end
 
 local checksumOrder, checksumAt = nil, 0
@@ -1441,6 +1483,8 @@ World.listen("start", function()
 end)
 
 World.listen("stop", function()
+    Repl.forgetGrowing()
+    textHashes = {}
     tracked, managerDue = {}, {}
     sentAt, sweeps = {}, {}
     Sync.private = {}

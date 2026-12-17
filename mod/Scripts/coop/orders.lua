@@ -106,39 +106,59 @@ function Orders.clients()
     local ok, e = pcall(function()
         local sm, cm, qm = Core.find("salesManager_C"), Core.find("contactsManager_C"), Core.find("questManager_C")
         if not valid(sm) or not valid(cm) or not valid(qm) then return end
-        local nClients = count(sm.clientsAvailable)
-        local nOrders = math.min(count(sm.orderListAccepted), count(sm.orderListClosed), count(sm.orderListClientID), count(sm.orderListDrugQuantity),
-            count(sm.orderListTaskID), count(sm.orderListDrugOrdered))
-        local nNewest, nAreas, nDealer, nDope, nWaiting = count(sm.clientsNewestOrderID), count(sm.clientsAssignedArea), count(sm.clientIsDealer),
-            count(sm.clientDealerTookDope), count(sm.clientAwaitingResponse)
-        local nContacts = count(cm.characterList)
-        local nTasks = math.min(count(qm.taskCompleted), count(qm.taskFailed), count(qm.taskDecriptions))
+        -- (each array read once: a property looked up by name costs more than its elements)
+        local sm_clientAwaitingResponse = sm.clientAwaitingResponse
+        local sm_clientDealerTookDope = sm.clientDealerTookDope
+        local sm_clientIsDealer = sm.clientIsDealer
+        local sm_clientsAssignedArea = sm.clientsAssignedArea
+        local sm_clientsAvailable = sm.clientsAvailable
+        local sm_clientsLost = sm.clientsLost
+        local sm_clientsNewestOrderID = sm.clientsNewestOrderID
+        local sm_orderListAccepted = sm.orderListAccepted
+        local sm_orderListClientID = sm.orderListClientID
+        local sm_orderListClosed = sm.orderListClosed
+        local sm_orderListDrugOrdered = sm.orderListDrugOrdered
+        local sm_orderListDrugQuantity = sm.orderListDrugQuantity
+        local sm_orderListTaskID = sm.orderListTaskID
+        local cm_characterList = cm.characterList
+        local qm_taskCompleted = qm.taskCompleted
+        local qm_taskDecriptions = qm.taskDecriptions
+        local qm_taskFailed = qm.taskFailed
+        local nClients = count(sm_clientsAvailable)
+        local nOrders = math.min(count(sm_orderListAccepted), count(sm_orderListClosed), count(sm_orderListClientID), count(sm_orderListDrugQuantity),
+            count(sm_orderListTaskID), count(sm_orderListDrugOrdered))
+        local nNewest, nAreas, nDealer, nDope, nWaiting = count(sm_clientsNewestOrderID), count(sm_clientsAssignedArea), count(sm_clientIsDealer),
+            count(sm_clientDealerTookDope), count(sm_clientAwaitingResponse)
+        local nContacts = count(cm_characterList)
+        local nTasks = math.min(count(qm_taskCompleted), count(qm_taskFailed), count(qm_taskDecriptions))
+        local nLost = 0
+        pcall(function() nLost = count(sm_clientsLost) end)
         for i = 1, nClients do
-            local c = { contact = sm.clientsAvailable[i] }
+            local c = { contact = sm_clientsAvailable[i] }
             local lost = false
-            pcall(function() lost = i <= count(sm.clientsLost) and sm.clientsLost[i] == true end)
+            pcall(function() lost = i <= nLost and sm_clientsLost[i] == true end)
             if not lost and c.contact >= 0 and c.contact < nContacts then
-                c.name = cm.characterList[c.contact + 1][NAME]:ToString()
-                c.area = i <= nAreas and sm.clientsAssignedArea[i]:ToString() or ""
+                c.name = cm_characterList[c.contact + 1][NAME]:ToString()
+                c.area = i <= nAreas and sm_clientsAssignedArea[i]:ToString() or ""
                 c.areaName = areaName(c.area)
-                c.dealer = i <= nDealer and sm.clientIsDealer[i] == true
-                local o = i <= nNewest and sm.clientsNewestOrderID[i] or -1
+                c.dealer = i <= nDealer and sm_clientIsDealer[i] == true
+                local o = i <= nNewest and sm_clientsNewestOrderID[i] or -1
                 -- (the order has to be this client's: a client who has never ordered has a number that is not)
-                if o >= 0 and o < nOrders and sm.orderListClientID[o + 1] == i - 1 and sm.orderListClosed[o + 1] ~= true then
-                    local accepted = sm.orderListAccepted[o + 1] == true
-                    local task = sm.orderListTaskID[o + 1]
+                if o >= 0 and o < nOrders and sm_orderListClientID[o + 1] == i - 1 and sm_orderListClosed[o + 1] ~= true then
+                    local accepted = sm_orderListAccepted[o + 1] == true
+                    local task = sm_orderListTaskID[o + 1]
                     local open = false
                     if accepted then
-                        open = task >= 0 and task < nTasks and qm.taskCompleted[task + 1] ~= true and qm.taskFailed[task + 1] ~= true
+                        open = task >= 0 and task < nTasks and qm_taskCompleted[task + 1] ~= true and qm_taskFailed[task + 1] ~= true
                     else
-                        open = i <= nWaiting and sm.clientAwaitingResponse[i] == true
+                        open = i <= nWaiting and sm_clientAwaitingResponse[i] == true
                     end
                     if open then
                         c.order, c.accepted, c.task = o, accepted, task
-                        c.grams = sm.orderListDrugQuantity[o + 1]
-                        c.drug = sm.orderListDrugOrdered[o + 1][DRUG]:ToString()
-                        c.cash = c.dealer and i <= nDope and sm.clientDealerTookDope[i] == true
-                        if accepted then c.text = qm.taskDecriptions[task + 1]:ToString() end
+                        c.grams = sm_orderListDrugQuantity[o + 1]
+                        c.drug = sm_orderListDrugOrdered[o + 1][DRUG]:ToString()
+                        c.cash = c.dealer and i <= nDope and sm_clientDealerTookDope[i] == true
+                        if accepted then c.text = qm_taskDecriptions[task + 1]:ToString() end
                     end
                 end
                 out[i - 1] = c
