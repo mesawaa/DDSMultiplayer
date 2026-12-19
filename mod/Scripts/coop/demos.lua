@@ -1031,7 +1031,9 @@ local told = {}           -- order number -> true once this game has said it is 
 local toldFor = nil       -- the player's character the told list is for
 
 local function forgetMarkers()
-    for _, m in pairs(markers) do pcall(function() if valid(m) then m:K2_DestroyActor() end end) end
+    if not World.gone then
+        for _, m in pairs(markers) do pcall(function() if valid(m) then m:K2_DestroyActor() end end) end
+    end
     markers = {}
 end
 
@@ -2160,15 +2162,19 @@ local function card(k, l, idx)
     return k.box(C.line, inner, LINE)
 end
 
+-- A window too narrow for the pages as they are drawn for 16:9 and 16:10 (4:3, 5:4).
+function Demos.pages.narrow() return (require("coop.screen").units()) < 1560 end
+
 local function grid(k, list)
     local rows = {}
-    for r = 0, math.ceil(#list / 3) - 1 do
+    local n = Demos.pages.narrow() and 2 or 3
+    for r = 0, math.ceil(#list / n) - 1 do
         local cells = {}
-        for c = 1, 3 do
-            local l = list[r * 3 + c]
-            cells[#cells + 1] = { widget = l and card(k, l, r * 3 + c) or k.new("Spacer"), fill = 1, pad = { c > 1 and 16 or 0, 0, 0, 0 } }
+        for c = 1, n do
+            local l = list[r * n + c]
+            cells[#cells + 1] = { widget = l and card(k, l, r * n + c) or k.new("Spacer"), fill = 1, pad = { c > 1 and 16 or 0, 0, 0, 0 } }
         end
-        if list[r * 3 + 1] then rows[#rows + 1] = { widget = k.stack("H", cells), pad = { 0, r > 0 and 16 or 0, 0, 0 } } end
+        if list[r * n + 1] then rows[#rows + 1] = { widget = k.stack("H", cells), pad = { 0, r > 0 and 16 or 0, 0, 0 } } end
     end
     return k.stack("V", rows)
 end
@@ -2211,7 +2217,7 @@ local function reviewRows(k, reviews, withTitle)
     for _, r in ipairs(reviews) do
         local cells = { k.sized(k.text(starText(r.s), 14, C.star), 96, nil) }
         cells[#cells + 1] = { widget = k.text('"' .. r.text .. '"', 15, C.text), fill = 1 }
-        if r.item then cells[#cells + 1] = k.sized(k.text(r.item, 14, C.soft), 330, nil) end
+        if r.item then cells[#cells + 1] = k.sized(k.text(r.item, 14, C.soft), Demos.pages.narrow() and 285 or 330, nil) end
         cells[#cells + 1] = k.sized(k.text("buyer " .. r.buyer .. " · " .. r.age, 14, C.soft), 190, nil)
         local row = k.box(C.card, k.stack("H", cells), 16, 7, 16, 7)
         rows[#rows + 1] = { widget = k.box(C.line, row, 0, 0, 0, 1) }
@@ -2431,7 +2437,7 @@ end
 local function ordersPage(k, mine)
     local cols = { { "#", 120 }, { "Vendor", 180 }, { "Item", 300 }, { "Quantity", 120 }, { "Total", 140 }, { "Status", nil } }
     -- (on the member's page the list has the cards beside it: the status keeps the room it needs)
-    if mine then cols = { { "#", 108 }, { "Vendor", 130 }, { "Item", 235 }, { "Quantity", 95 }, { "Total", 110 }, { "Status", nil } } end
+    if mine or Demos.pages.narrow() then cols = { { "#", 108 }, { "Vendor", 130 }, { "Item", 235 }, { "Quantity", 95 }, { "Total", 110 }, { "Status", nil } } end
     local function row(cells, bg, bottom)
         local items = {}
         for i, c in ipairs(cells) do
@@ -2614,6 +2620,7 @@ function Demos.pages.profile(k)
     local pick = card(k.stack("V", { { widget = k.text("PROFILE PICTURE", 14, C.soft, "light"), pad = { 0, 0, 0, 10 } }, k.stack("V", rows) }))
     local vendor = card(k.stack("H", { k.button("Become a vendor", function() end, false, 17, false) }))
     local left = k.stack("V", { who, pick, vendor })
+    if Demos.pages.narrow() then return k.stack("V", { left, { widget = ordersPage(k, true), pad = { 0, 12, 0, 0 } } }) end
     return k.stack("H", { left, { widget = ordersPage(k, true), fill = 1, pad = { 28, 0, 0, 0 } } })
 end
 
@@ -2680,7 +2687,7 @@ draw = function()
     elseif view.page == "cart" then body = cartPage(k)
     elseif view.page == "feedback" then body = feedbackPage(k, list, day)
     else body = listPage(k, list) end
-    local withSide = view.page == "list" or view.page == "item" or view.page == "vendor"
+    local withSide = view.page == "list" or (not Demos.pages.narrow() and (view.page == "item" or view.page == "vendor"))
     local main = withSide and k.stack("H", { sidebar(k, list), { widget = body, fill = 1, pad = { 24, 0, 0, 0 } } }) or body
     local scroll = k.new("ScrollBox")
     scroll:AddChild(k.box(C.page, main, 30, 20, 30, 24))

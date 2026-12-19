@@ -55,7 +55,7 @@ local GEN = (rawget(_G, "DDSMP_LETTERS_GEN") or 0) + 1
 _G.DDSMP_LETTERS_GEN = GEN
 local function live() return rawget(_G, "DDSMP_LETTERS_GEN") == GEN end
 
-local Letters = { NAME = "Store owner", DRIVER = "Driver" }
+local Letters = { NAME = "Jako", DRIVER = "Driver" }
 Letters.STARTS_WITH = "BENDS_NORTH"      -- the area whose unlocking starts the story
 
 local INTERFACE = "/Game/GUI/shadyCommInterface.shadyCommInterface_C"
@@ -685,7 +685,7 @@ Letters.point = point
 -- the store owner once there is something to tell him, the driver once the store owner spoke
 -- of him (his own job has its own tasks). The task is done once that talk is over.
 Letters.SEE = {
-    store = { who = "store", desc = "See the store owner on the main street" },
+    store = { who = "store", desc = "See Jako at the general store on the main street" },
     driver = { who = "driver", desc = "See the driver at the depot after dark" },
 }
 local function seeWanted()

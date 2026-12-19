@@ -22,7 +22,7 @@ local GEN = (rawget(_G, "DDSMP_BSTORE_GEN") or 0) + 1
 _G.DDSMP_BSTORE_GEN = GEN
 local function live() return rawget(_G, "DDSMP_BSTORE_GEN") == GEN end
 
-local BStore = { ID = "bends", NAME = "The store owner", TITLE = "GENERAL STORE", STORE = "General store" }
+local BStore = { ID = "bends", NAME = "Jako", TITLE = "GENERAL STORE", STORE = "General store" }
 
 local FLOOR = 110
 local STAND = FLOOR + 88

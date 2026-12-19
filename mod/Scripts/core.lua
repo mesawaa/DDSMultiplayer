@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.20.3-test3"
+Core.VERSION = "0.20.4"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -112,8 +112,13 @@ function Core.vlog(fmt, ...)
     if Core.config.Verbose then Core.log(fmt, ...) end
 end
 
+-- (an object of a world that is gone still calls itself valid: see oldworld.lua)
+local Old = require("oldworld")
+local dead = Old.dead
+Core.Old = Old
 function Core.valid(obj)
-    return obj ~= nil and type(obj) == "userdata" and obj.IsValid ~= nil and obj:IsValid()
+    if obj == nil or dead[obj] then return false end
+    return type(obj) == "userdata" and obj.IsValid ~= nil and obj:IsValid()
 end
 
 -- obj:fname(args...) on either engine. UE 4.27 (the controller update) added parameters at
@@ -143,6 +148,30 @@ end
 function Core.renderTarget(outer, w, h, format)
     return Core.call(StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"), "CreateRenderTarget2D",
         table.pack(outer, w, h, format), table.pack({ R = 0, G = 0, B = 0, A = 1 }, false))
+end
+
+-- Puts a picture on an image widget, which keeps the size it is drawn at. A picture painted or
+-- filmed here (a render target) must not go through SetBrushFromTexture: that function marks
+-- the texture as one of another kind, and the mark lands in the render target's height (512
+-- becomes 528), after which all that is painted on it comes out squashed. It goes into the
+-- brush itself; the setter, called with a plain texture first, makes a widget that is already
+-- on screen forget what it was last drawn with.
+function Core.setPicture(img, tex)
+    if not Core.valid(img) or not Core.valid(tex) then return false end
+    return pcall(function()
+        local size = img.Brush.ImageSize
+        local w, h = size.X, size.Y
+        if tex:GetClass():GetFName():ToString():find("RenderTarget", 1, true) then
+            pcall(function()
+                local plain = StaticFindObject("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture")
+                if Core.valid(plain) then img:SetBrushFromTexture(plain, false) end
+            end)
+            img.Brush.ResourceObject = tex
+        else
+            img:SetBrushFromTexture(tex, false)
+        end
+        img.Brush.ImageSize = { X = w, Y = h }
+    end)
 end
 
 -- A sound played once without a place (GameplayStatics.PlaySound2D), on either engine.
@@ -259,7 +288,22 @@ end
 -- after the first time. Everything else by its path: see quickfind.lua.
 local Quick = require("quickfind")
 Core.Quick = Quick
-local findObject = Quick.wrap(StaticFindObject)
+local findByPath = Quick.wrap(StaticFindObject)
+local function findObject(...)
+    local o = findByPath(...)
+    if o ~= nil then Old.keep(o) end
+    return o
+end
+do
+    local load = LoadAsset
+    if type(load) == "function" then
+        function LoadAsset(...)
+            local o = load(...)
+            if o ~= nil then Old.keep(o) end
+            return o
+        end
+    end
+end
 function StaticFindObject(path, ...)
     if type(path) == "string" and select("#", ...) == 0 and path:sub(1, 8) == "/Script/" then
         local o = persistent[path]
@@ -501,6 +545,11 @@ function Core.flush(seconds)
     memo.set = false
     if seconds then unsettledUntil = os.clock() + seconds end
 end
+
+Old.watch(function()
+    Core.flush()
+    Core.log("The world ends: %d object(s) of it were still kept (%.0f ms)%s", Old.marked, Old.ms, Old.failed and (", " .. Old.failed) or "")
+end)
 
 function Core.find(className)
     if className == PLAYER_CLASS then return Core.player() end

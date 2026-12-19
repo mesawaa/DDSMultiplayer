@@ -987,7 +987,7 @@ function Slots.leave()
     if not Slots.seated then return end
     Slots.seated = false
     -- a spin that is still turning comes to rest now and is paid
-    if row and seat and row.machines[seat.index] then pcall(rest, row.machines[seat.index]) end
+    if not World.gone and row and seat and row.machines[seat.index] then pcall(rest, row.machines[seat.index]) end
     local kept = game and game.bet
     game = { bet = kept or 1 }
     local s = scr

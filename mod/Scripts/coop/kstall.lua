@@ -963,7 +963,7 @@ local function dropBox(zone)
     boxes[zone] = nil
     if b and valid(b.actor) then
         pcall(function() Sync.setPrivate(b.key, false) end)
-        pcall(function() b.actor:K2_DestroyActor() end)
+        if not World.gone then pcall(function() b.actor:K2_DestroyActor() end) end
     end
 end
 
@@ -1395,7 +1395,7 @@ end
 local GROUP_NAME = "KOWLOON STALLS"
 local COLLAPSED, NO_HIT, SELF_NO_HIT, VISIBLE = 1, 3, 4, 0
 
-KStall.SHADY = { width = 1460, left = 30, cols = { 20, 350, 160, 160, 220 }, row = 56, gap = 6, bar = 6 }
+KStall.SHADY = { width = 1460, beside = 460, left = 30, cols = { 20, 350, 160, 160, 220 }, row = 56, gap = 6, bar = 6 }
 
 local function lin(hex)
     local function c(i)
@@ -1436,18 +1436,7 @@ local function stallName(zone)
     return (s and s.nm) and (s.nm .. "'s stall") or "Kowloon stall"
 end
 
--- (a render target is no texture of the kind the setter takes: then it goes into the brush itself)
-local function setPicture(img, tex)
-    pcall(function()
-        local size = img.Brush.ImageSize
-        local w, h = size.X, size.Y
-        local set = pcall(function() img:SetBrushFromTexture(tex, false) end)
-        local now = nil
-        pcall(function() now = img.Brush.ResourceObject end)
-        if not set or not valid(now) or now:GetAddress() ~= tex:GetAddress() then img.Brush.ResourceObject = tex end
-        img.Brush.ImageSize = { X = w, Y = h }
-    end)
-end
+local setPicture = Core.setPicture
 
 -- The keeper's face, cut round like the players' face pictures in Shady (coop/shady.lua), from the look
 -- read at the store; nil until the owner has been there.
@@ -1585,7 +1574,12 @@ local function renderPane(ui)
     if not sel then return end
     local v = KStall.view(sel.zone)
     if not v then return end
-    local S = KStall.SHADY
+    -- (the page is as wide as the window's shape leaves room for beside the contacts; the
+    -- columns keep their shares of it)
+    local full = KStall.SHADY
+    local S = { left = full.left, row = full.row, gap = full.gap, bar = full.bar, cols = {} }
+    S.width = math.floor(math.min(full.width, (require("coop.screen").units()) - full.beside))
+    for i, c in ipairs(full.cols) do S.cols[i] = i == 1 and c or math.floor(c * S.width / full.width) end
     local lib = StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")
     local list = ui.messageList
     if not valid(list) then return end

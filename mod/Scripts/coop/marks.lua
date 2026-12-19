@@ -256,28 +256,6 @@ local function ringPicture(across)
     return ok and valid(rt) and rt or nil
 end
 
--- A ring image in a canvas, round the square at x, y of that size, `grow` outside it.
-local function makeRing(owner, canvas, x, y, size, grow)
-    local rt = ringPicture(size + 2 * grow)
-    if not rt or not valid(canvas) then return nil end
-    local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), owner.WidgetTree)
-    if not valid(img) then return nil end
-    pcall(function() img:SetBrushFromTexture(rt, false) end)
-    pcall(function()
-        local now = img.Brush.ResourceObject
-        if not valid(now) or now:GetAddress() ~= rt:GetAddress() then img.Brush.ResourceObject = rt end
-        img.Brush.ImageSize = { X = RING_UNITS, Y = RING_UNITS }
-    end)
-    img:SetVisibility(NO_HIT)
-    -- (the image is much larger than the ring, and empty round it: its middle on the picture's)
-    local slot = canvas:AddChildToCanvas(img)
-    slot:SetAutoSize(false)
-    slot:SetPosition({ X = x + size / 2 - RING_UNITS / 2, Y = y + size / 2 - RING_UNITS / 2 })
-    slot:SetSize({ X = RING_UNITS, Y = RING_UNITS })
-    slot:SetZOrder(3)
-    return img
-end
-
 -- A ring round a picture that sits on a canvas, wherever and however large it is there
 -- (taken from the picture's own slot: the game's UE 4.27 build moved the pictures of the
 -- contact list), `grow` outside it.
@@ -296,12 +274,8 @@ local function makeRingOn(owner, pic, grow)
     if not rt or not valid(canvas) then return nil end
     local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), owner.WidgetTree)
     if not valid(img) then return nil end
-    pcall(function() img:SetBrushFromTexture(rt, false) end)
-    pcall(function()
-        local now = img.Brush.ResourceObject
-        if not valid(now) or now:GetAddress() ~= rt:GetAddress() then img.Brush.ResourceObject = rt end
-        img.Brush.ImageSize = { X = RING_UNITS, Y = RING_UNITS }
-    end)
+    Core.setPicture(img, rt)
+    pcall(function() img.Brush.ImageSize = { X = RING_UNITS, Y = RING_UNITS } end)
     img:SetVisibility(NO_HIT)
     -- (the middle of the ring's image on the middle of the picture, in the picture's anchors)
     local cx = pos.X + (0.5 - L.Alignment.X) * w
@@ -704,12 +678,8 @@ local function makeRingOver(owner, pic, grow)
     if not ok or not rt then return nil end
     local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), owner.WidgetTree)
     if not valid(img) then return nil end
-    pcall(function() img:SetBrushFromTexture(rt, false) end)
-    pcall(function()
-        local now = img.Brush.ResourceObject
-        if not valid(now) or now:GetAddress() ~= rt:GetAddress() then img.Brush.ResourceObject = rt end
-        img.Brush.ImageSize = { X = across, Y = across }
-    end)
+    Core.setPicture(img, rt)
+    pcall(function() img.Brush.ImageSize = { X = across, Y = across } end)
     img:SetVisibility(NO_HIT)
     local slot = overlay:AddChildToOverlay(img)
     slot:SetHorizontalAlignment(2)   -- centre
@@ -736,8 +706,6 @@ local function attach(ui)
         end)
         return a
     end
-    -- the ring round the player's picture (the picture is 50 across at 20, 20)
-    pcall(function() a.ring = makeRing(ui, panel, 20, 20, 50, 2) end)
     -- COLOUR, beside PICTURE (coop/shady.lua's button). It is put in place once PICTURE
     -- has been laid out and has a size (placeButton).
     pcall(function()
@@ -759,11 +727,16 @@ end
 
 -- True once COLOUR stands beside PICTURE.
 local function placeButton(a)
+    local Shady = package.loaded["coop.shady"]
+    local theirs = type(Shady) == "table" and Shady.attached and Shady.attached() or nil
+    -- the ring hangs on the player's picture itself: its middle and its size are the picture's
+    if a.onCanvas and not a.ring and theirs and valid(theirs.image) then
+        local ui = interface()
+        if ui then pcall(function() a.ring = makeRingOn(ui, theirs.image, 2) end) end
+    end
     if a.placed or not a.button then return a.placed == true end
     a.tries = (a.tries or 0) + 1
     local x, y = nil, nil
-    local Shady = package.loaded["coop.shady"]
-    local theirs = type(Shady) == "table" and Shady.attached and Shady.attached() or nil
     if not a.onCanvas then
         -- beside PICTURE in its row, made as small by a scale box; the ring on the picture
         if not (theirs and valid(theirs.buttonRow) and valid(theirs.image)) then return false end

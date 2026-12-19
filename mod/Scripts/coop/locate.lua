@@ -328,8 +328,7 @@ local function new(tree, kind) return StaticConstructObject(StaticFindObject("/S
 local function image(tree, layer, texture, size, colour)
     local i = new(tree, "Image")
     if texture then
-        pcall(function() i:SetBrushFromTexture(texture, false) end)
-        pcall(function() i.Brush.ResourceObject = texture end)
+        Core.setPicture(i, texture)
     end
     pcall(function() i.Brush.ImageSize = { X = size, Y = size } end)
     i:SetColorAndOpacity(colour or WHITE)
@@ -843,6 +842,8 @@ end)
 
 World.listen("stop", function()
     targets = {}
+    -- (a world that is gone took the icons with it: nothing of them is touched)
+    if World.gone then W.pool, W.hud, W.tri, W.note = {}, nil, nil, nil return end
     pcall(hideAll)
 end)
 World.listen("start", function() targets, camHalf, W.pool, W.hud, W.tri = {}, nil, {}, nil, nil end)

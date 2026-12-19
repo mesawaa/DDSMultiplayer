@@ -134,21 +134,8 @@ local function resource(pic, pid, look)
     return (n and asset(string.format(PORTRAIT, n, n))) or asset(FIGURE)
 end
 
--- Puts a picture on an image that may already be on screen. (Writing the picture into the
--- image's brush is not enough there: the brush keeps what it was last drawn with until it
--- is told through the image's own setter.)
-local function show(img, res)
-    if not valid(img) or not valid(res) then return false end
-    return pcall(function()
-        local size = img.Brush.ImageSize
-        local w, h = size.X, size.Y
-        local set = pcall(function() img:SetBrushFromTexture(res, false) end)
-        local now = nil
-        pcall(function() now = img.Brush.ResourceObject end)
-        if not set or not valid(now) or now:GetAddress() ~= res:GetAddress() then img.Brush.ResourceObject = res end
-        img.Brush.ImageSize = { X = w, Y = h }
-    end)
-end
+-- Puts a picture on an image that may already be on screen.
+local show = Core.setPicture
 
 ---------------------------------------------------------------- this player
 
@@ -565,6 +552,9 @@ local function attach(ui)
             slot:SetAutoSize(true)
             slot:SetPosition({ X = at.X - 6, Y = at.Y + 22 })
             slot:SetZOrder(5)
+            -- the game's own "Change nickname" (there once the story has given the player one)
+            -- is where PICTURE and COLOUR are now: it is drawn, and clicked, below them
+            pcall(function() ui.btnEditNickname:SetRenderTranslation({ X = 0, Y = 24 }) end)
         else
             -- a row of its own under the name, made smaller by a scale box (it takes the room
             -- it is drawn in)

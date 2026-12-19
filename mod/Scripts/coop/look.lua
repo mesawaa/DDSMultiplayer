@@ -1109,7 +1109,8 @@ end
 -- disabled, colour } each). Any part may be left out.
 -- `onClick`: what a click anywhere else on the card does (the card's buttons stay theirs).
 local SELF_HIT_INVISIBLE, HIT_INVISIBLE = 4, 3
-local function tile(w, h, name, lines, corner, cornerColor, buttons, on, picture, pictureGap, onClick, clickLabel)
+local function tile(w, h, name, lines, corner, cornerColor, buttons, on, picture, pictureGap, onClick, clickLabel, k)
+    k = k or 1                     -- (how much smaller the words are, where the cards are narrow)
     local column = scr.new("VerticalBox")
     local function row(widget, top, align, bottom)
         local slot = column:AddChildToVerticalBox(widget)
@@ -1122,10 +1123,10 @@ local function tile(w, h, name, lines, corner, cornerColor, buttons, on, picture
         pcall(function() picture:SetVisibility(HIT_INVISIBLE) end)
         row(picture, pictureGap or 0, 2, pictureGap or 0)
     end
-    if name then row(scr.text(name, "name", 15), 8) end
+    if name then row(scr.text(name, "name", 15 * k), 8) end
     for _, line in ipairs(lines or {}) do
         if type(line) == "table" then
-            row(scr.text(line[1], "button", 13, line[2] or Screen.GREY), 3)
+            row(scr.text(line[1], "button", 13 * k, line[2] or Screen.GREY), 3)
         else
             row(scr.text(line, "small", 11, Screen.GREY), 4)
         end
@@ -1230,6 +1231,8 @@ local renderStart
 -- window: its cards share that width equally, with the same gap between them, and the
 -- distances between the rows are the same.
 local GAP = 12
+local TRAIT_W = 172              -- the longest line on a character's card, at full size
+local TAB_W = 158                -- a shop's tab with the gap after it, on average, at full size
 local BUTTON_INSET = 10.5        -- the empty room at either side of the game's button
 
 renderStart = function()
@@ -1262,7 +1265,7 @@ renderStart = function()
             renderStart()
         end
         return tile(w, h, c.name:upper(), traitLines(c), nil, nil, { { on and "SELECTED" or "SELECT", pick, false, on and Screen.GREEN or nil } },
-            on, icon(c.id, 50), 2, pick, c.id)
+            on, icon(c.id, 50), 2, pick, c.id, math.min(1, (w - 20) / TRAIT_W))
     end)
 
     local starters = {}
@@ -1645,16 +1648,18 @@ renderShop = function()
     local tabs = { { "all", "ALL" }, { "outfits", "OUTFITS" }, { "hair", "HAIR" }, { "hats", "HATS" }, { "glasses", "GLASSES" } }
     if watchesOn() then tabs[#tabs + 1] = { "watches", "WATCHES" } end
     if not mine and Look.store ~= nil and Look.store.ID == "formal" then tabs[#tabs + 1] = { "other", "OTHER" } end
+    -- (smaller where the window is too narrow for them)
+    local k = math.min(1, (PANEL_W - 2 * LEFT) * U / (#tabs * TAB_W))
     local bar = scr.new("HorizontalBox")
     for i, t in ipairs(tabs) do
-        local b = scr.bigButton(t[2], 1.3, function()
+        local b = scr.bigButton(t[2], 1.3 * k, function()
             if Core.crumb then Core.crumb("shop: tab %s pressed", tostring(t[1])) end
             shopTab, shopScroll = t[1], 0
             renderShop()
             if Core.crumb then Core.crumb("shop: tab %s drawn", tostring(t[1])) end
         end)
         if shopTab == t[1] then scr.tint(b, Screen.GREEN) end
-        bar:AddChildToHorizontalBox(b.box):SetPadding({ Left = i > 1 and 36 or 0, Top = 0, Right = 0, Bottom = 0 })
+        bar:AddChildToHorizontalBox(b.box):SetPadding({ Left = i > 1 and 36 * k or 0, Top = 0, Right = 0, Bottom = 0 })
     end
     put(bar, LEFT, 0.14, -BUTTON_INSET * 1.3, 0, 0, 0.5)
     -- The grid: as many columns as fit, each as wide as it takes to fill the panel from

@@ -449,7 +449,8 @@ function Hud.forgetMarker(marker)
     pcall(function()
         if valid(marker) then
             ours[marker:GetAddress()] = nil
-            marker:K2_DestroyActor()
+            -- (a world that is gone took its markers with it: they are only forgotten)
+            if not World.gone then marker:K2_DestroyActor() end
         end
     end)
 end

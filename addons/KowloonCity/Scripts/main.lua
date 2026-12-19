@@ -278,7 +278,13 @@ local function read()
                 cur.rank = (cur.zfar >= 5000 and 1) or (cur.far == 3400 and 2) or (cur.far == 2600 and 4) or 3
                 -- the groups that are seen from far or from every level are few and looked at every time; the
                 -- others are found by the 16 m square and the level they are on
-                if cur.zfar >= 5000 or cur.far > 4000 then
+                -- (what stands, hangs and is sprayed in the lanes of the street, and the curtains of its doorways:
+                -- one sees down the whole length of a lane there, so all of it is in while the player is down there)
+                cur.street = cur.cz < 300 and ((cur.far == 3000 and cur.soft) or cur.far == 2600)
+                -- (the walls of the lanes from the street to the sky, 32 m squares; without them one looks through the
+                -- houses at the far end of a lane)
+                cur.lane = cur.far == 7200
+                if cur.zfar >= 5000 or cur.far > 4000 or cur.street then
                     s.wide[#s.wide + 1] = cur
                 else
                     local k = (math.floor(cur.cx / 1600) + 500) * 1000000 + (math.floor(cur.cy / 1600) + 500) * 1000 + math.floor(cur.cz / 300) + 500
@@ -377,7 +383,7 @@ local function unload(live)
     for _, c in pairs(live.carriers) do line[#line + 1] = c.actor st.carriers = st.carriers - 1 end
     for _, a in ipairs(live.actors) do line[#line + 1] = a end
     st.copies = st.copies - live.copies
-    live.carriers, live.actors, live.lamps, live.on, live.at, live.copies = {}, {}, {}, false, 1, 0
+    live.carriers, live.actors, live.lamps, live.on, live.at, live.copies, live.hid = {}, {}, {}, false, 1, 0, nil
 end
 
 local walkmap = nil    -- the ways people walk (city.walk), read when first wanted
@@ -1356,11 +1362,38 @@ local function person(p, class, x, y, z, yaw)
         cm.bOrientRotationToMovement = false
         cm.bUseControllerDesiredRotation = false
     end)
-    -- (who is out of sight, behind the walls mostly, does not work out a pose: 2, only montages go on unseen)
-    pcall(function() npc.Mesh.VisibilityBasedAnimTickOption = 2 end)
     local addr = addressOf(npc)
     if folk.set and addr then folk.set[addr] = true end
     return npc, addr, ctl
+end
+
+-- Whose pose is worked out: everybody's who walks, always; of those who stand, sit or lie only who can be seen (a
+-- pose costs the same behind a wall). Their body is an invisible skeleton which the clothes and the head follow:
+-- the engine counts it as never drawn, so what is drawn of the whole person is asked here.
+folk.pose = function(o, on)
+    if (o.paused or false) == not on then return end
+    o.paused = not on
+    pcall(function() o.npc.Mesh.VisibilityBasedAnimTickOption = on and 0 or 2 end)
+end
+
+folk.poses = function(now)
+    if now - (folk.posesAt or 0) < 0.1 then return end
+    folk.posesAt = now
+    local function seen(o)
+        if not there(o) then return end
+        -- (a new pose is given time to settle first)
+        o.fresh = o.fresh or now + 3
+        local on = true
+        if now > o.fresh then
+            local good, drawn = pcall(function() return o.npc:WasRecentlyRendered(0.3) end)
+            on = not good or drawn ~= false
+        end
+        folk.pose(o, on)
+    end
+    for _, w in ipairs(folk.list) do
+        if w.way[1] or not w.still then folk.pose(w, true) else seen(w) end
+    end
+    for _, s in pairs(folk.staff) do seen(s) end
 end
 
 -- somebody held up passes through whoever is near them and through the player (on = true), or bumps into them again
@@ -1585,6 +1618,8 @@ local function sitDown(w)
     local pose = poseOf(pl, math.random())
     local x, y, z, yaw = seatOf(pl, pose)
     w.foot = { x = w.lx, y = w.ly, z = w.lz }
+    folk.pose(w, true)
+    w.fresh = nil
     w.held = posed(w.npc, pose, x, y, z, yaw, pl.sit == 1)
     w.seated, w.asleep, w.still, w.pose = true, true, true, pose.name
     folk.sat = (folk.sat or 0) + 1
@@ -1593,6 +1628,8 @@ end
 local function squatDown(w)
     w.squat = nil
     w.foot = { x = w.lx, y = w.ly, z = w.lz }
+    folk.pose(w, true)
+    w.fresh = nil
     w.held = posed(w.npc, POSE.squat, w.lx, w.ly, w.lz, w.npc:K2_GetActorRotation().Yaw, true)
     w.seated, w.asleep, w.still, w.pose = true, true, true, "squat"
     folk.squats = (folk.squats or 0) + 1
@@ -1602,7 +1639,15 @@ end
 local function rise(w)
     if w.held then kill(w.held) w.held = nil end
     local npc = w.npc
+    folk.pose(w, true)
+    w.fresh = nil
     pcall(function() npc.Mesh:SetAnimationMode(0) end)
+    -- their own animation starts anew with that, and looks up only when somebody comes into the world whose it is:
+    -- without being told it never learns that they walk, and they would slide standing
+    pcall(function()
+        local inst = npc.Mesh:GetAnimInstance()
+        if ok(inst) then inst.owner = npc end
+    end)
     pcall(function() npc:SetActorEnableCollision(true) end)
     local f = w.foot
     if f then pcall(function() npc:K2_SetActorLocation({ X = f.x, Y = f.y, Z = f.z + 4 }, false, {}, true) end) end
@@ -1729,6 +1774,7 @@ local function walkOne(w, at, pn, now)
         w.npc:K2_SetActorRotation({ Pitch = 0, Yaw = cur + math.max(-most, math.min(most, off)), Roll = 0 }, false)
     end
     w.still = false
+    if w.paused then folk.pose(w, true) end
     w.vx, w.vy = dx / d * w.pace, dy / d * w.pace
     w.cm.Velocity = { X = w.vx, Y = w.vy, Z = w.cm.Velocity.Z }
     if math.abs(l.X - w.mx) + math.abs(l.Y - w.my) > 30 then w.mx, w.my, w.moved = l.X, l.Y, now end
@@ -1850,6 +1896,7 @@ local function folkStep(p, cityIn)
             folk.gone = folk.gone + 1
         end
     end
+    folk.poses(now)
     if st and st.shellDone then
         if #folk.list < PEOPLE and now - folk.spawnAt > 0.12 then
             folk.spawnAt = now
@@ -1929,6 +1976,19 @@ local function doorMake(world, s, d)
 end
 
 -- which leaves exist: those near the player come, those left behind go
+-- (in the street those that open onto a lane are there from further off, as one sees down the lane)
+OFF.STREET_DOOR = 4500
+function OFF.laneDoor(d)
+    if d.lane == nil and walkmap then
+        d.lane = false
+        for _, t in ipairs({ -110, 110 }) do
+            local r, c = math.floor((walkmap.XN - (d.cx + d.nx * t)) / walkmap.T), math.floor((d.cy + d.ny * t - walkmap.YW) / walkmap.T)
+            if tile(0, r, c) & 32 ~= 0 then d.lane = true end
+        end
+    end
+    return d.lane == true
+end
+
 local function doorLook(world, s, at, whole)
     local lz = math.floor((at.Z - 60) / 300)
     if whole then
@@ -1937,6 +1997,17 @@ local function doorLook(world, s, at, whole)
             local d = doors.live[i]
             local dx, dy = d.x - at.X, d.y - at.Y
             local reach = (d.lv == lz and DOOR_NEAR or DOOR_OTHER) + 400
+            -- (far down the lane a leaf rests, but for somebody who lives here and is at it)
+            d.idle = false
+            if lz == 0 and d.lv == 0 and OFF.laneDoor(d) then
+                d.idle = dx * dx + dy * dy > reach * reach
+                reach = OFF.STREET_DOOR + 400
+                if d.idle then
+                    for _, w in ipairs(folk.list) do
+                        if not w.still and w.lx and math.abs(w.lx - d.cx) < 400 and math.abs(w.ly - d.cy) < 400 then d.idle = false end
+                    end
+                end
+            end
             if math.abs(d.lv - lz) > 1 or dx * dx + dy * dy > reach * reach or not ok(d.actor) then
                 kill(d.actor)
                 d.actor, d.ang, d.hold = nil, d.rest, nil
@@ -1967,6 +2038,25 @@ local function doorLook(world, s, at, whole)
                                     doorMake(world, s, d)
                                 end
                             end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if lz ~= 0 then return end
+    for x = bx - 6, bx + 6 do
+        for y = by - 6, by + 6 do
+            local list = s.doorGrid[x * 1000000 + y * 1000 + 500]
+            if list then
+                for i = 1, #list do
+                    local d = list[i]
+                    if not d.actor and not d.bad and not d.gone then
+                        local dx, dy = d.x - at.X, d.y - at.Y
+                        if dx * dx + dy * dy < OFF.STREET_DOOR * OFF.STREET_DOOR and OFF.laneDoor(d) then
+                            if d.gone == nil then d.gone = clearedDoor(d) end
+                            if os.clock() - t0 > 0.0015 then doors.pending = true return end
+                            if not d.gone then doorMake(world, s, d) end
                         end
                     end
                 end
@@ -2076,6 +2166,7 @@ local function doorStep(p, world, s)
     local nw = #who
     for i = 1, #doors.live do
         local d = doors.live[i]
+        if not d.idle or d.hold or d.ang ~= d.rest then
         local open, mine, dir = false, false, 1
         local fast = isLocked(d)
         if fast then d.hold, d.shut = nil, nil end
@@ -2139,6 +2230,7 @@ local function doorStep(p, world, s)
                 local loc, rot = doorPose(d, s.dkinds[d.kind + 1], d.ang)
                 d.actor:K2_SetActorLocationAndRotation(loc, rot, false, {}, true)
             end
+        end
         end
     end
 end
@@ -3155,6 +3247,24 @@ end
 -- Which group is to be built next round a place, and how near it counts (less is nearer; seen.HOME and less: what
 -- the player stands in and right beside). What has been left behind is taken out on the way.
 seen.HOME = 2000
+seen.STREET = 26000             -- how far the things of the street's lanes are in the world: from end to end
+-- The lanes' walls and things, once built, stay in the world as long as the player is in the city, and are only hidden
+-- where they cannot be seen. All lanes run straight north or west, so from the street only those far walls and things
+-- are seen that are in line with the player; they are shown well before the player can look into their lane. A few places are changed at a time; -> whether this one was.
+function seen.show(g, live, d, dx, dy, down, above)
+    local hide
+    local side = math.min(math.abs(dx), math.abs(dy))
+    if g.lane then
+        hide = d > (live.hid and g.far or g.far + 800) and (not down or side > (live.hid and 2400 or 2900))
+    else
+        hide = not above or (d > (live.hid and 3800 or 4200) and side > (live.hid and 1700 or 2200))
+    end
+    if (live.hid or false) == hide then return false end
+    live.hid = hide
+    for _, c in pairs(live.carriers) do if ok(c.actor) then pcall(function() c.actor:SetActorHiddenInGame(hide) end) end end
+    for _, a in ipairs(live.actors) do if ok(a) then pcall(function() a:SetActorHiddenInGame(hide) end) end end
+    return true
+end
 function seen.pick(s, at, t0)
     local best, bestD = nil, 1e18
     local stop = false
@@ -3162,6 +3272,10 @@ function seen.pick(s, at, t0)
     local stamp = st.stamp
     -- one group: taken out when the player has left it behind, a candidate for building when it is near and
     -- not all in. Nobody should stand in a lane without walls while chairs are made for a room they cannot see.
+    -- (down in the street, or so little above it that they may be back in a moment)
+    local down = st.shellDone and at.Z < 400 and inBox(at, 2500)
+    local within = inBox(at, 6000)
+    local above = at.Z < 1300 and within
     local function look(g)
         if stop or g.stamp == stamp then return end
         g.stamp = stamp
@@ -3177,17 +3291,37 @@ function seen.pick(s, at, t0)
             zfar = zfar + 300
             w = d + dz * 0.3
         end
+        local far, leave, zleave = g.far, g.far + 800, zfar + 100
+        if g.street or g.lane then
+            if down then far = math.max(far, seen.STREET)
+            elseif within and st.shellDone and (d > far or dz > zfar) then
+                -- (somebody upstairs: the street is made ready for them when there is nothing else to do)
+                far, zfar, w = seen.STREET, 1e9, 1e6 + (g.lane and 0 or 1e5) + d
+            end
+            if within then leave, zleave = math.max(leave, seen.STREET + 4000), 1e9 end
+        end
+        if down then
+            -- (what is seen from the street: the walls near the player, all the other walls and the garden of the
+            -- yard, the things down the player's own lane, the rooms, and last the things of the other lanes)
+            local aside = math.min(math.abs(dx), math.abs(dy)) > 2000
+            if g.lane then w = 900 + math.max(0, d - 2300) * 0.12 + (aside and d > 5000 and 1500 or 0)
+            elseif g.far == 10000 then w = 900 + math.max(0, d - 2300) * 0.12
+            elseif g.street and d > 3000 then w = (aside and 3400 or 1500) + d * 0.04 end
+        end
         if live.on then
-            if d > g.far + 800 or dz > zfar + 100 then
+            if d > leave or dz > zleave then
                 unload(live)
                 st.on[g.id] = nil
                 st.lampsDirty = true
                 st.busy = true
                 if os.clock() - t0 > BUDGET then stop = true end
-            elseif live.at <= #g.lines and w < bestD then
+            elseif live.at <= #g.lines and w < bestD and d < far + 800 then
                 best, bestD = g, w
+            elseif (g.street or g.lane) and live.at > #g.lines then
+                if os.clock() - t0 > 0.002 then st.busy = true
+                elseif seen.show(g, live, d, dx, dy, down, above) then st.busy = true end
             end
-        elseif d < g.far and dz < zfar and w < bestD then
+        elseif d < far and dz < zfar and w < bestD then
             best, bestD = g, w
         end
     end
@@ -3348,7 +3482,7 @@ local function step()
             st.busy = true
             st.on[best.id] = best
             -- the ground under the player's feet and the walls beside them get more of the frame
-            build(world, s, best, st.live[best.id], carrierClass, os.clock(), bestD < 1300 and BUDGET * 2.5 or BUDGET)
+            build(world, s, best, st.live[best.id], carrierClass, os.clock(), bestD < 1300 and BUDGET * 2.5 or bestD >= 1e6 and BUDGET * 0.5 or BUDGET)
         elseif not st.settled then
             st.settled = true
             log("around the player: %d pieces in %d carriers, %.2f s of work", st.copies, st.carriers, st.work)
@@ -3466,6 +3600,45 @@ end)
 local function command(word)
     word = (word or ""):lower()
     if word == "gate" then toGate()
+    elseif word == "street" then
+        -- (for tests) how much of the street's lanes is in the world, and how much of that is hidden
+        local all, full, hid, part, line, lineIn = 0, 0, 0, 0, 0, 0
+        local p = player()
+        local at = p and p:K2_GetActorLocation() or { X = 0, Y = 0 }
+        for _, g in ipairs(file and st and file.wide or {}) do
+            if g.street then
+                local live = st.live[g.id]
+                all = all + 1
+                local good = live.on and live.at > #g.lines
+                if good then full = full + 1 elseif live.on then part = part + 1 end
+                if math.min(math.abs(g.cx - at.X), math.abs(g.cy - at.Y)) < 2000 then
+                    line = line + 1
+                    if good and not live.hid then lineIn = lineIn + 1 end
+                end
+                if live.hid then hid = hid + 1 end
+            end
+        end
+        local walls, wallsIn, wallsHid, wl, wlIn = 0, 0, 0, 0, 0
+        for _, g in ipairs(file and st and file.wide or {}) do
+            local live = st.live[g.id]
+            if g.lane then
+                walls = walls + 1
+                if live.on and live.at > #g.lines then wallsIn = wallsIn + 1 end
+                if live.hid then wallsHid = wallsHid + 1 end
+                if math.min(math.abs(g.cx - at.X), math.abs(g.cy - at.Y)) < 2000 then
+                    wl = wl + 1
+                    if live.on and live.at > #g.lines and not live.hid then wlIn = wlIn + 1 end
+                end
+            end
+        end
+        log("street: walls %d of %d in, %d hidden; in line %d of %d shown", wallsIn, walls, wallsHid, wlIn, wl)
+        log("street: %d of %d places are in (%d being built), %d of them hidden; in the player's lanes %d of %d shown", full, all, part, hid, lineIn, line)
+    elseif word:match("^street%d+$") then
+        -- (for tests) how far the things of the street's lanes reach, and its doors at most 45 m: "street260"
+        local m = tonumber(word:match("%d+"))
+        seen.STREET, OFF.STREET_DOOR = m * 100, math.min(m * 100, 4500)
+        if m <= 30 then OFF.STREET_DOOR = DOOR_NEAR end
+        log("the street's things reach %d m", m)
     elseif word == "off" then wanted = false remember()
     elseif word == "on" then wanted = true remember()
     elseif word == "held" then

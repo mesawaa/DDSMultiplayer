@@ -41,6 +41,20 @@ Screen.GREY = { R = 0.55, G = 0.55, B = 0.55, A = 1 }
 Screen.GREEN = { R = 0.3, G = 0.85, B = 0.2, A = 1 }
 Screen.RED = { R = 0.85, G = 0.1, B = 0.1, A = 1 }
 
+-- The size of the window in the units widgets are laid out in. The game scales its interface
+-- with the height of the window: it is about 1080 units high at any size, and how wide it is
+-- follows from the window's shape (1920 at 16:9, 1728 at 16:10, 1440 at 4:3, 2560 at 21:9).
+function Screen.units()
+    local w, h, scale = {}, {}, 1
+    pcall(function()
+        local player = World.player()
+        player:GetController():GetViewportSize(w, h)
+        scale = StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"):GetViewportScale(player)
+    end)
+    if type(scale) ~= "number" or scale <= 0 then scale = 1 end
+    return (tonumber(w.SizeX) or 1920) / scale, (tonumber(h.SizeY) or 1080) / scale
+end
+
 -- Opens an empty screen over the game and gives the mouse to it. Returns the screen, or
 -- nil when the game's widgets are not available.
 function Screen.open()
@@ -161,15 +175,7 @@ function Screen.open()
         return b
     end
 
-    -- The size of the picture in the units widgets are laid out in (the game scales its
-    -- interface with the height of the window: about 1080 units high at any size).
-    function s.units()
-        local w, h, scale = {}, {}, 1
-        pc:GetViewportSize(w, h)
-        pcall(function() scale = StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"):GetViewportScale(player) end)
-        if type(scale) ~= "number" or scale <= 0 then scale = 1 end
-        return (tonumber(w.SizeX) or 1920) / scale, (tonumber(h.SizeY) or 1080) / scale
-    end
+    s.units = Screen.units
 
     -- A button in the game's style. Returns a record with `widget`; set `enabled = false`
     -- with s.enable(button, false).
