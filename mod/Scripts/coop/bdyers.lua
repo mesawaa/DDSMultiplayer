@@ -52,6 +52,7 @@ local MESH = {
     basin = "/Game/RubbleDebrisTrash/Models/SM_Basin.SM_Basin",
     bucket = "/Game/RubbleDebrisTrash/Models/SM_PlasticBucket.SM_PlasticBucket",
     cloth = "/Game/RubbleDebrisTrash/Models/SM_Cloth_03.SM_Cloth_03",
+    floor = "/Game/StaticMeshes/BuildingsModular/garageFloor3m.garageFloor3m",
 }
 
 -- The two places. `room`: the room's id in coop/bdoors.lua; x, y, yaw: where he stands and
@@ -62,6 +63,9 @@ BDyers.PLACES = {
       look = { body = "SK_ma_casual_02_b", head = "SK_ma_head_05_asian", hair = "Hats_Hair/SK_ma_hair_04#MI_hair_dye_teal", arms = true },
       -- (the dresser is 170 wide, 44 deep, 86 high; the mirror's middle 152 up; the stool's pivot 80 above its feet)
       props = {
+          -- (the annex has no floor: the street's slab and the Bends' ground show. The garage
+          -- bays' plank floor, 460 x 565 and 5 thick, made as wide as the room, its top at 101.8)
+          { m = "floor", x = 26875.4, y = 24750, z = -3.2, yaw = 90, s = { X = 1, Y = 1.2304, Z = 1 } },
           { m = "dresser", x = 27215, y = 24710, z = 0, yaw = 180 },
           { m = "mirror", x = 27215, y = 24732, z = 152, yaw = 90, s = { X = 1, Y = 0.5, Z = 0.5 } },
           { m = "stool", x = 27215, y = 24621, z = 80, yaw = 112 },
@@ -122,7 +126,7 @@ local function blank(n) return string.rep(" ", n) end
 local ASK, DONE, WASHED = blank(3), blank(1), blank(2)
 
 local HELLO = {
-    hair = { "Shut the door. You want a colour, or you are lost.", "Nobody finds this door by accident. Hair?", "Sit or stand. I only need the head." },
+    hair = { "Shut the door. You want a colour, or you are lost.", "Nobody finds this door by accident. Hair?", "Take the stool. Let me see the hair." },
     cloth = { "You picked my lock. Then you want something dyed.", "Pull the door down behind you. The vat is over there.", "One vat a day. I don't mix to order." },
 }
 local MORE = { hair = "Anything else up there?", cloth = "Anything else?" }

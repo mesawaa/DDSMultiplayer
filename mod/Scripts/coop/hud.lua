@@ -493,6 +493,7 @@ function Hud.bankTransfer(income, amount, title, source)
     -- (the balance says whether the game's function ran)
     if not ok or math.abs(after - before) < 0.005 then
         local set = pcall(function() computer.playerBankMoney = before + (income and amount or -amount) end)
+        Core.touched("mainComputer_C")
         if not set then return false end
     end
     pcall(function() if Core.valid(computer.interface) then computer.interface:UpdateDesktop() end end)

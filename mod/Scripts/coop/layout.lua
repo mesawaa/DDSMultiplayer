@@ -46,6 +46,7 @@ local LIGHT_DEFAULT = { intensity = 800, radius = 600 }
 
 local layout = nil          -- { hide = {}, pieces = {} } once read (false: the file could not be read)
 local run = {}              -- piece id -> { actor = mesh actor, light = light or Blueprint actor }
+local linkSince = 0         -- since when there is something to link (what is not there after a minute is asked for seldom)
 local linkSoon = false      -- an actor piece came into the world: its references are put in
 local hidden = {}           -- actor name -> { actor, hid, coll, key }: the world's actors the layout hides
 local hideScanAt = nil
@@ -107,6 +108,17 @@ end
 local function pieces()
     if layout == nil then layout = readLayout() end
     return layout and layout.pieces or {}
+end
+-- the few pieces with a value under `key` ("hold", "join"), looked for often
+local withKey = {}
+local function piecesWith(key)
+    local list = withKey[key]
+    if list and withKey.of == layout then return list end
+    if withKey.of ~= layout then withKey = { of = layout } end
+    list = {}
+    for _, p in ipairs(pieces()) do if p[key] then list[#list + 1] = p end end
+    withKey[key] = list
+    return list
 end
 
 ---------------------------------------------------------------- assets and materials
@@ -294,8 +306,12 @@ local function applyDraw(p, a)
     end
     pcall(function()
         local c = a.StaticMeshComponent
+        if not valid(c) then c = a.BushMesh end      -- (a live bush)
         c:SetCullDistance(far)
-        if size < Layout.config.ShadowFrom then c:SetCastShadow(false) end
+        -- (the flat slabs of ground lie on the ground: their shadow falls on nothing, save over the sewer)
+        local slab = p.mesh == "/Engine/BasicShapes/Plane.Plane" and not p.solid and (p.pitch or 0) == 0 and (p.roll or 0) == 0
+            and not (p.x > 17900 and p.x < 18800 and p.y > 6400 and p.y < 15800)
+        if slab or size < Layout.config.ShadowFrom then c:SetCastShadow(false) end
     end)
 end
 
@@ -394,13 +410,16 @@ local function keptActor(p)
     end
     return best
 end
+local noHost = {}
 local function hostActor(cls, where)
     local key = cls
     for k, v in pairs(where or {}) do key = key .. "|" .. tostring(k) .. "=" .. tostring(v) end
     local a = hosts[key]
     if a and valid(a) then return a end
+    if noHost[key] then return nil end      -- (not there a moment ago, in this same pass)
     a = worldActor(cls, where)
     hosts[key] = a
+    if not a then noHost[key] = true end
     return a
 end
 local function leaveArrays(r)
@@ -425,7 +444,7 @@ end
 --   listed = { cls =, prop =, prune = }     its name put into a list of names one of the world's actors keeps
 --   poke = { { cls =, fn = } }              that function called on every actor of a class in the world
 local function linkActors()
-    linkSoon = false
+    linkSoon, noHost = false, {}
     local byName, known = {}, {}
     for _, q in ipairs(pieces()) do
         local r = run[q.id]
@@ -644,6 +663,48 @@ local function spawnActorPiece(world, p, r)
     linkSoon = true
 end
 
+-- Bushes as the game has them: its ActiveBush rustles, makes a noise the police hear and
+-- breaks a sprint while the player is in it (tick on only then; otherwise a still actor).
+-- "own": the bush's model has a collision shape of its own and goes into the ActiveBush as
+-- its BushMesh. "shape": a model without one stays as it is, and an unseen ActiveBush with
+-- the game's own bush model (a sphere of collision, 330 wide) is put in it at its width.
+local BUSH_CLASS = "/Game/Interactive/ActiveBushes/ActiveBush.ActiveBush_C"
+local BUSH_WIDTH = 330
+local BUSHES = {}
+for _, m in ipairs({ "/Game/_Remastered_/NaturePackage/Meshes/RescaledFlora/bush02.bush02", "/Game/_Remastered_/NaturePackage/Meshes/RescaledFlora/bush03.bush03",
+        "/Game/_Remastered_/NaturePackage/Meshes/RescaledFlora/bush04.bush04", "/Game/_Remastered_/NaturePackage/Meshes/RescaledFlora/bush05.bush05",
+        "/Game/AssetPacks/Realistic_Bushes_1/Meshes/Bushes/Small_Flatland/SM_S_Flatland_6.SM_S_Flatland_6" }) do BUSHES[m] = "own" end
+for _, n in ipairs({ "Cotoneaster101", "Cotoneaster102", "Cotoneaster103", "EvergreenHedge_4ft", "EvergreenHedge_9ft", "Lilac101", "Lilac102", "Lilac103",
+        "PfitzerJuniper101", "PfitzerJuniper102", "PfitzerJuniper103", "RoseBush101", "RoseBush101A", "RoseBush101B", "RoseBush102", "RoseBush102B",
+        "RoseBush103", "RoseBush103B", "RussianSage101", "RussianSage102", "SpartanJuniper101", "SpartanJuniper102", "SpartanJuniper103" }) do
+    BUSHES["/Game/AssetPacks/RealisticFoliage1_Bushes/Meshes/Bushes/SM_DAS_" .. n .. ".SM_DAS_" .. n] = "own"
+end
+for _, m in ipairs({ "/Game/TreePack_1/Meshes/Bush_sm_dd.Bush_sm_dd", "/Game/TreePack_1/Meshes/Bush_sm_lv.Bush_sm_lv", "/Game/TreePack_1/Meshes/Bush_bg_dd.Bush_bg_dd",
+        "/Game/TreePack_1/Meshes/Bush_bg_lv.Bush_bg_lv", "/Game/ForestSet/Meshes/SM_Bush01.SM_Bush01", "/Game/ForestSet/Meshes/SM_Bush02.SM_Bush02" }) do BUSHES[m] = "shape" end
+Layout.BUSHES = BUSHES
+
+local function spawnBush(world, p, mesh, kind)
+    local cls = classOf(BUSH_CLASS)
+    if not cls then return nil end
+    local a = world:SpawnActor(cls, { X = p.x, Y = p.y, Z = p.z }, { Pitch = 0, Yaw = 0, Roll = 0 })
+    if not valid(a) then return nil end
+    local c = a.BushMesh
+    if not valid(c) then pcall(function() a:K2_DestroyActor() end) return nil end
+    pcall(function() a:SetActorTickEnabled(false) end)
+    if kind == "own" then
+        c:SetStaticMesh(mesh)
+        a:K2_SetActorLocationAndRotation({ X = p.x, Y = p.y, Z = p.z }, { Pitch = p.pitch, Yaw = p.yaw, Roll = p.roll }, false, {}, true)
+        a:SetActorScale3D({ X = p.sx, Y = p.sy, Z = p.sz })
+    else
+        local b = localBounds(p)
+        local w = 2 * math.max(b.ex * p.sx, b.ey * p.sy) / BUSH_WIDTH
+        a:SetActorScale3D({ X = w, Y = w, Z = w })
+        pcall(function() a:SetActorHiddenInGame(true) end)
+    end
+    pcall(function() c:SetRelativeScale3D({ X = 1, Y = 1, Z = 1 }) end)
+    return a
+end
+
 local function spawnMesh(world, p, r)
     local mesh = asset(p.mesh)
     if not mesh then
@@ -651,10 +712,25 @@ local function spawnMesh(world, p, r)
         p.missing = true
         return
     end
+    local bush = BUSHES[p.mesh]
+    if bush == "own" and not p.hidden then
+        local b = nil
+        pcall(function() b = spawnBush(world, p, mesh, "own") end)
+        if valid(b) then
+            r.actor = b
+            applyDraw(p, b)
+            if type(p.mats) == "table" then
+                for i, m in ipairs(p.mats) do wear(b.BushMesh, i - 1, m) end
+            end
+            return
+        end
+    end
     -- (spawned unturned and turned after, as DDS Scout does: SpawnActor drops a pitch of +-90 and gets other pitches wrong)
     local a = world:SpawnActor(StaticFindObject(MESH_ACTOR), { X = p.x, Y = p.y, Z = p.z }, { Pitch = 0, Yaw = 0, Roll = 0 })
     if not valid(a) then return end
     r.actor = a
+    -- (what nobody runs into is told so before it has a model: no body is made for it and taken away again)
+    if p.solid == false then pcall(function() a:SetActorEnableCollision(false) end) end
     a:SetMobility(2)
     a.StaticMeshComponent:SetStaticMesh(mesh)
     a:K2_SetActorLocationAndRotation({ X = p.x, Y = p.y, Z = p.z }, { Pitch = p.pitch, Yaw = p.yaw, Roll = p.roll }, false, {}, true)
@@ -682,9 +758,10 @@ local function spawnMesh(world, p, r)
             end
         end
     end
-    pcall(function() a:SetActorEnableCollision(p.solid ~= false) end)
+    if p.solid ~= false then pcall(function() a:SetActorEnableCollision(true) end) end
     -- an invisible piece: only its collision counts
     if p.hidden then pcall(function() a:SetActorHiddenInGame(true) end) end
+    if bush == "shape" and not p.hidden then pcall(function() r.bush = spawnBush(world, p, nil, "shape") end) end
 end
 
 local function spawn(player, p)
@@ -707,6 +784,7 @@ local function unspawn(p)
     if not r then return end
     if r.joined then pcall(leaveArrays, r) end
     pcall(function() if alive(r.actor) then r.actor:K2_DestroyActor() end end)
+    pcall(function() if alive(r.bush) then r.bush:K2_DestroyActor() end end)
     if type(p.keep) == "table" then return end
     pcall(function() if alive(r.light) then r.light:K2_DestroyActor() end end)
 end
@@ -724,7 +802,7 @@ local function standsAt(a, at)
     return ok and l ~= nil and math.abs(l.X - at[1]) < 40 and math.abs(l.Y - at[2]) < 40
 end
 local hideTries = {}
-local hideClassAt = 0
+local hideClassAt, hideWait = 0, 15
 local function hideOne(n, a)
     local h = { actor = a, hid = false, coll = true }
     pcall(function() h.hid = a.bHidden == true end)
@@ -790,6 +868,7 @@ local function hideScan(player)
                 if type(t) ~= "table" or t.key ~= key then
                     t = { key = key, n = 0, at = 0 }
                     hideTries[h.name] = t
+                    hideWait, hideClassAt = 15, math.min(hideClassAt, os.clock() + 15)
                 end
                 local found = nil
                 if isIn and t.n < 4 and os.clock() >= t.at then
@@ -826,7 +905,9 @@ local function hideScan(player)
     if not hideScanAt then hideScanAt = os.clock() + Layout.config.HideEvery end
     if missing == 0 then return end
     if slow and os.clock() >= hideClassAt then
-        hideClassAt = os.clock() + 15
+        -- (not found again and again: asked for ever more seldom, until a level comes or goes)
+        local still = missing
+        hideClassAt = os.clock() + hideWait
         for cls, names in pairs(want) do
             local list = {}
             pcall(function() list = FindAllOf(cls) or {} end)
@@ -860,6 +941,7 @@ local function hideScan(player)
                 end
             end
         end
+        hideWait = missing < still and 15 or math.min(300, hideWait * 2)
     end
 end
 
@@ -870,7 +952,7 @@ local function unhideAll()
             pcall(function() h.actor:SetActorEnableCollision(h.coll) end)
         end
     end
-    hidden, hideScanAt, hideTries = {}, nil, {}
+    hidden, hideScanAt, hideTries, hideWait = {}, nil, {}, 15
 end
 
 ---------------------------------------------------------------- navigation
@@ -888,9 +970,12 @@ if not N then
     N = { store = false, armed = false, open = false, closeAt = nil }
     rawset(_G, "DDSMP_LayoutNav", N)
 end
-local function navSet(mode)
+local function navSet(mode, all)
     local n = 0
-    for _, nav in ipairs(FindAllOf("RecastNavMesh") or {}) do
+    -- (`all`: a world that is only coming in has no list of its actors yet)
+    local list = not all and Core.actors("/Script/NavigationSystem.RecastNavMesh") or nil
+    if not list or #list == 0 then list = FindAllOf("RecastNavMesh") or {} end
+    for _, nav in ipairs(list) do
         pcall(function()
             if nav:IsValid() and not nav:GetFullName():find("Default__", 1, true) then
                 nav.RuntimeGeneration = mode
@@ -910,7 +995,7 @@ if not N.hooked then
     pcall(NotifyOnNewObject, "/Script/NavigationSystem.NavigationSystemV1", function()
         if Layout.config.Nav == false or not Core.expansion("Bends") then return end
         N.open, N.closeAt = false, nil
-        N.store = navSet(2) > 0
+        N.store = navSet(2, true) > 0
         N.armed = N.store
     end)
     pcall(RegisterHook, "/Script/Engine.PlayerController:ClientRestart", function() navBack() end)
@@ -977,20 +1062,60 @@ Layout.scoutShows = scoutShows
 -- in every new world): an address alone can come back after a load. A save loaded from inside a game is the
 -- same world (the game reloads the city level in it): the pieces stay, the hide list is gone through again.
 local seen = { world = nil, real = -1 }
+
+-- While the dev tool shows the layout its bushes are plain models. An unseen bush of the
+-- game's goes into each of them then (a few a look), so they rustle there as well.
+local scoutBush = nil
+local function scoutBushes(player, now)
+    if not (wanted and scoutHas) then
+        if scoutBush then
+            for _, a in ipairs(scoutBush.actors) do pcall(function() if valid(a) then a:K2_DestroyActor() end end) end
+            scoutBush = nil
+        end
+        return
+    end
+    if not scoutBush then
+        local list = {}
+        for _, p in ipairs(pieces()) do
+            if p.kind == "mesh" and BUSHES[p.mesh] and not p.hidden then list[#list + 1] = p end
+        end
+        scoutBush = { list = list, at = 1, actors = {}, from = now + 6 }
+    end
+    local q = scoutBush
+    if now < q.from or q.at > #q.list then return end
+    local world = player:GetWorld()
+    for _ = 1, 25 do
+        local piece = q.list[q.at]
+        if not piece then break end
+        q.at = q.at + 1
+        pcall(function()
+            local a = spawnBush(world, piece, nil, "shape")
+            if valid(a) then q.actors[#q.actors + 1] = a end
+        end)
+    end
+    if q.at > #q.list then log("Layout: %d unseen bushes in the dev tool's copy of the Bends", #q.actors) end
+end
 local function newWorld()
     -- (every actor kept here went with the old world: nothing of it is touched)
     run, pending, mids, hosts = {}, nil, {}, {}
-    hidden, hideScanAt, hideTries, levelOf, levelPath = {}, nil, {}, nil, {}
+    hidden, hideScanAt, hideTries, levelOf, levelPath, hideWait = {}, nil, {}, nil, {}, 15
     assetCache = {}
     linkSoon, shown = false, false
     wanted = Core.expansion("Bends")
     scoutHas = scoutShows()
+    scoutBush = nil
     spawnAt = (wanted and not scoutHas) and (os.clock() + 3) or nil
     if wanted and scoutHas then log("Layout: DDS Scout shows the Bends' layout itself; the mod's copy stays out") end
 end
 
+-- (while nothing is being put in, five looks a second are enough: each asks the engine for
+-- the pawn, the world and the time)
+local quietUntil = 0
 Core.onTick(function()
     if not live() then return end
+    local t0 = os.clock()
+    if not pending and t0 < quietUntil then return end
+    quietUntil = t0 + 0.2
     -- (only while the player's own character is the one controlled, as DDS Scout did: not at the main menu)
     local player = Core.player()
     if not player then return end
@@ -1027,11 +1152,13 @@ Core.onTick(function()
             end
         end
     end
+    scoutBushes(player, now)
     navFrame()
     if pending then
         navTouch()
         local t0 = os.clock()
-        local budget = Layout.config.SpawnBudget
+        -- (while the hooks are being set anew, the same frames take both)
+        local budget = Layout.config.SpawnBudget * (Core.Hooks.busy() and 0.4 or 1)
         repeat
             local p = pending[pendingAt]
             if not p then
@@ -1054,7 +1181,7 @@ Core.onTick(function()
     if now >= rejoinAt then
         rejoinAt = now + 5
         local lists = {}
-        for _, q in ipairs(pieces()) do
+        for _, q in ipairs(piecesWith("join")) do
             local r = q.join and run[q.id]
             if r and r.linked and r.joined and valid(r.light) then
                 for _, j in ipairs(r.joined) do
@@ -1085,13 +1212,16 @@ Core.onTick(function()
     end
     -- until a piece with `hold` is in the world and linked, the world's actors that look for it wait:
     -- hold = { cls =, prop =, value =, timer =, least = }
-    if now >= holdAt then
+    if pending or spawnAt then linkSince = now end
+    if now >= holdAt and now - linkSince < 60 then
         holdAt = now + 0.5
-        for _, q in ipairs(pieces()) do
+        local there = {}
+        for _, q in ipairs(piecesWith("hold")) do
             local h = q.hold
             local r = run[q.id]
             if type(h) == "table" and not (r and r.linked) then
-                for _, a in ipairs(FindAllOf(h.cls) or {}) do
+                there[h.cls] = there[h.cls] or FindAllOf(h.cls) or {}
+                for _, a in ipairs(there[h.cls]) do
                     pcall(function()
                         if a:IsValid() and a[h.prop]:ToString() == h.value and a[h.timer] < (h.least or 10) then a[h.timer] = h.least or 10 end
                     end)
@@ -1100,7 +1230,7 @@ Core.onTick(function()
         end
     end
     if linkSoon and now >= linkAt then
-        linkAt = now + 0.5
+        linkAt = now + (now - linkSince < 60 and 0.5 or 10)
         local ok, e = pcall(linkActors)
         if not ok then log("Layout: linking failed: %s", tostring(e)) end
     end
@@ -1141,5 +1271,42 @@ function Layout.actorOf(name)
     end
     return nil
 end
+
+---------------------------------------------------------------- lamps on one switch
+
+-- A game switch turns one lamp. A lamp listed here goes with another one's: whenever that
+-- lamp is switched, it takes the same state a moment later (found by place, so it holds for
+-- DDS Scout's copy of the layout too). { x, y of the lamp, x, y of the lamp it goes with }
+Layout.LAMP_PAIRS = {
+    { 29840, 17131, 29360, 17131 },      -- "Ground floor", the room: the switch by the save station
+}
+local LAMP = "/Game/Interactive/appartmentLight.appartmentLight_C"
+
+local function lampAt(a, x, y)
+    local ok, l = pcall(function() return a:K2_GetActorLocation() end)
+    return ok and l ~= nil and math.abs(l.X - x) < 30 and math.abs(l.Y - y) < 30
+end
+
+Core.Hooks.add(LAMP .. ":toggleLight", function(self)
+    if not live() then return end
+    local lamp = self:get()
+    if not valid(lamp) then return end
+    local pair = nil
+    for _, q in ipairs(Layout.LAMP_PAIRS) do
+        if lampAt(lamp, q[3], q[4]) then pair = q break end
+    end
+    if not pair then return end
+    Core.after(0.05, function()
+        if not valid(lamp) then return end
+        local on = nil
+        pcall(function() on = lamp.isOn end)
+        if type(on) ~= "boolean" then return end
+        for _, o in ipairs(FindAllOf("appartmentLight_C") or {}) do
+            if valid(o) and lampAt(o, pair[1], pair[2]) then
+                pcall(function() if o.isOn ~= on then o:toggleLight() end end)
+            end
+        end
+    end)
+end)
 
 return Layout

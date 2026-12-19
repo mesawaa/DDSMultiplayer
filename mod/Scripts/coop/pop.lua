@@ -362,8 +362,8 @@ local function takeStock(role)
     Pop.owned, Pop.copies, counter, together, policeUnlock = {}, {}, 0, false, nil
     spawnersOff = false
     local seen = {}
-    for _, className in ipairs({ "baseNPC_C", "PolicemanBaseClass_C" }) do
-        for _, npc in ipairs(FindAllOf(className) or {}) do
+    for _, path in ipairs({ "/Game/Skeletal/NPC/baseNPC.baseNPC_C", "/Game/Skeletal/NPC/Policeman/PolicemanBaseClass.PolicemanBaseClass_C" }) do
+        for _, npc in ipairs(Core.actors(path) or FindAllOf(path:match("[^.]+$")) or {}) do
             pcall(function()
                 if Core.alive(npc) and not seen[npc:GetAddress()] then
                     seen[npc:GetAddress()] = true
@@ -887,7 +887,7 @@ local searchLooked = false       -- the bars have been looked for since nothing 
 
 local function searchBars()
     local bars = {}
-    for _, w in ipairs(FindAllOf("policeSearchWidget_C") or {}) do
+    for _, w in ipairs(Core.widgetsNamed("policeSearchWidget_C", true)) do
         local on = false
         pcall(function() on = Core.alive(w) and w:IsInViewport() == true end)
         if on then bars[#bars + 1] = w end

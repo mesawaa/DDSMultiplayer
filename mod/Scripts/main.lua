@@ -9,6 +9,11 @@
 --
 -- All mod logic runs on the game thread, driven by the tick at the bottom of this file.
 
+-- The mod makes many short-lived strings and objects (the managers are read every second).
+-- Lua's default collector cleared them in steps that now and then took a tenth of a second
+-- inside one frame; the generational one clears young garbage often and briefly (Lua 5.4.7).
+pcall(collectgarbage, "generational")
+
 local Core = require("core")
 local Net = require("net")
 local ui = require("ui")
@@ -210,7 +215,7 @@ end)
 
 M.Core, M.Net, M.ui, M.XP, M.host, M.leave, M.statusText = Core, Net, ui, XP, host, leave, statusText
 
-for _, name in ipairs({ "coop.repl", "coop.world", "coop.guests", "coop.avatar", "coop.dyn", "coop.sync", "coop.npc", "coop.pop", "coop.k9", "coop.story", "coop.facts", "coop.firstsales", "coop.hud", "coop.screen", "coop.emote", "coop.look", "coop.third", "coop.voice", "coop.traits", "coop.thumbs", "coop.clerk", "coop.boutique", "coop.barber", "coop.teammap", "coop.scale", "coop.levels", "coop.eddie", "coop.homes", "coop.labs", "coop.pour", "coop.casino", "coop.slots", "coop.poker", "coop.edwin", "coop.dance", "coop.music", "coop.tags", "coop.backups", "coop.wallquest", "coop.shady", "coop.finds", "coop.lotto", "coop.junk", "coop.demos", "coop.options", "coop.chat", "coop.stack", "coop.calls", "coop.storyworld", "coop.clients", "coop.keys", "coop.colours", "coop.orders", "coop.marks", "coop.hideouts", "coop.jarcolours", "coop.clabel", "coop.tweaks", "coop.layout", "coop.bends", "coop.kowloon", "coop.kkeys", "coop.drops", "coop.kshop", "coop.kstall", "coop.kden", "coop.areafilter", "coop.areasound", "coop.locate", "coop.kshort", "coop.kbarber", "coop.klock", "coop.boxes", "coop.pawn", "coop.letters", "coop.bstore", "coop.brooms", "coop.bdoors", "coop.bdyers", "coop.kpark", "coop.hidden", "coop.meshlog", "coop.keydrop", "coop.gate", "coop.saga", "coop.ptc", "coop.sides", "coop.wallet", "coop.tips" }) do
+for _, name in ipairs({ "coop.repl", "coop.world", "coop.guests", "coop.avatar", "coop.dyn", "coop.sync", "coop.npc", "coop.pop", "coop.k9", "coop.story", "coop.facts", "coop.firstsales", "coop.hud", "coop.screen", "coop.emote", "coop.look", "coop.third", "coop.voice", "coop.traits", "coop.thumbs", "coop.clerk", "coop.boutique", "coop.barber", "coop.teammap", "coop.scale", "coop.levels", "coop.eddie", "coop.homes", "coop.labs", "coop.pour", "coop.casino", "coop.slots", "coop.poker", "coop.edwin", "coop.dance", "coop.music", "coop.tags", "coop.backups", "coop.wallquest", "coop.shady", "coop.finds", "coop.lotto", "coop.junk", "coop.demos", "coop.options", "coop.chat", "coop.stack", "coop.calls", "coop.storyworld", "coop.villa", "coop.clients", "coop.keys", "coop.colours", "coop.orders", "coop.marks", "coop.hideouts", "coop.jarcolours", "coop.clabel", "coop.tweaks", "coop.layout", "coop.bends", "coop.kowloon", "coop.harbor", "coop.kkeys", "coop.drops", "coop.kshop", "coop.kstall", "coop.kden", "coop.areafilter", "coop.areasound", "coop.locate", "coop.kshort", "coop.kbarber", "coop.klock", "coop.boxes", "coop.pawn", "coop.letters", "coop.bstore", "coop.brooms", "coop.bdoors", "coop.bdyers", "coop.kpark", "coop.hidden", "coop.meshlog", "coop.keydrop", "coop.gate", "coop.saga", "coop.ptc", "coop.sides", "coop.wallet", "coop.tips", "coop.animtick" }) do
     local ok, mod = pcall(require, name)
     if ok then
         M[name:match("[^.]+$")] = mod
@@ -311,6 +316,7 @@ do
     end)
 end
 Core.every(0.25, Core.Hooks.ensure)
+Core.onTick(Core.Hooks.step)
 Core.every(1, function() if devTick then devTick() end end)
 
 -- The whole mod runs on the game thread. Running Lua from UE4SS's async thread as well

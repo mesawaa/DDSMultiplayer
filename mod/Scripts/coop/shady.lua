@@ -401,7 +401,7 @@ local function claim(computer)
         known = n
         return
     end
-    local e = Repl.export(computer, { "messagesList", "messagesMine" })
+    local e = Repl.export(computer, { "messagesList", "messagesMine" }, true)
     local texts, mine = Repl.splitArray(e.messagesList or "()"), Repl.splitArray(e.messagesMine or "()")
     local changed = false
     for i = known + 1, #texts do

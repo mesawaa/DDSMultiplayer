@@ -522,8 +522,14 @@ local function tend()
     end
 end
 
+local lookAt = 0
 Core.every(0.05, function()
     if not live() then return end
+    -- (no container's screen is open: five looks a second)
+    if not shownKey and not typing then
+        if os.clock() < lookAt then return end
+        lookAt = os.clock() + 0.2
+    end
     local ok, e = pcall(tend)
     if not ok and not CLabel.tendFailed then
         CLabel.tendFailed = true

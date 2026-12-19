@@ -1120,6 +1120,7 @@ local RESEND, TRIES = 8, 5 -- a guest asks again after this many seconds, this m
 
 local function addToWallet(ptc)
     pcall(function() computer().playerCryptoCount = round(wallet() + ptc, 4) end)
+    Core.touched("mainComputer_C")
 end
 
 local function listingOf(key)
@@ -1244,6 +1245,7 @@ function Demos.pay(amount, addr)
     local back = round(math.max(0, amount - sum), 2)
     table.remove(Demos.invoices, at)
     pcall(function() computer().playerCryptoCount = round(have - sum, 4) end)
+    Core.touched("mainComputer_C")
     local failed = nil
     for _, gr in ipairs(groups) do
         local wanted = {}
@@ -1253,6 +1255,7 @@ function Demos.pay(amount, addr)
             if not ok then
                 failed = why
                 pcall(function() computer().playerCryptoCount = round(wallet() + gr.total, 4) end)
+                Core.touched("mainComputer_C")
             end
         else
             local l = {}

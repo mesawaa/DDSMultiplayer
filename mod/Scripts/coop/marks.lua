@@ -927,7 +927,7 @@ local function paintMap(player, want)
     local there = false
     if w then pcall(function() there = valid(w) and w:IsInViewport() end) end
     if not there then
-        w = FindFirstOf("worldMapWidget_C")
+        w = Core.widgetsNamed("worldMapWidget_C", true)[1]
         there = false
         pcall(function() there = valid(w) and w:IsInViewport() end)
         map.widget, map.painted = there and w or nil, {}

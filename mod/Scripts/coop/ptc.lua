@@ -65,6 +65,7 @@ function Ptc.step(r)
     rec.hist[#rec.hist + 1] = { d = rec.day, p = price, r = math.floor(change * 1000 + 0.5) / 10 }
     while #rec.hist > Ptc.KEEP do table.remove(rec.hist, 1) end
     pcall(function() c.cryptoCurrencyPrice = price end)
+    Core.touched("mainComputer_C")
     return price, change
 end
 

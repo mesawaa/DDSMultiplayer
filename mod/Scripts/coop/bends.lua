@@ -556,7 +556,7 @@ end)
 
 local function findAreas()
     local out = {}
-    for _, a in ipairs(FindAllOf("DrugSaleArea_C") or {}) do
+    for _, a in ipairs(Core.actors("/Game/Interactive/DrugSale/DrugSaleArea.DrugSaleArea_C") or FindAllOf("DrugSaleArea_C") or {}) do
         pcall(function()
             if a:IsValid() and not a:GetFullName():find("Default__", 1, true) then
                 local id = a.AreaID:ToString()
@@ -582,11 +582,15 @@ end
 -- it picks. To the world's number an area adds exactly the clients it has, so nothing of it
 -- is spent in other areas and the game's own count for them is as it was.
 Bends.CLIENT_EVERY = 240
-local function clientsIn(sm, id)
+-- The clients of every area, counted in one go: area -> number.
+local function clientsByArea(sm)
     local areas, lost = list(sm, "clientsAssignedArea"), list(sm, "clientsLost")
-    local n = 0
+    local n = {}
     for i, a in ipairs(areas) do
-        if plain(a) == id and lost[i] ~= "True" then n = n + 1 end
+        if lost[i] ~= "True" then
+            local id = plain(a)
+            n[id] = (n[id] or 0) + 1
+        end
     end
     return n
 end
@@ -628,17 +632,20 @@ local function clients(sam)
     local unlocked, boost = list(sam, "saleAreaUnlocked"), list(sam, "saleAreaClientMaxBoost")
     local now = os.clock()
     S.nextClient = S.nextClient or {}
+    local have = clientsByArea(sm)
     for _, z in ipairs(here()) do
         local i = at[z.id]
         if i and unlocked[i] == "True" then
             local extra = tonumber(boost[i]) or 0
-            local n = clientsIn(sm, z.id)
+            local n = have[z.id] or 0
             S.nextClient[z.id] = S.nextClient[z.id] or (now + 20)
             if n < z.clients + extra and now >= S.nextClient[z.id] then
                 -- (the area's own number is its only limit: the game's limit by level is for its own
                 -- areas, which fill it long before these are reached)
                 S.nextClient[z.id] = now + (z.every or Bends.CLIENT_EVERY)
-                if addClientIn(sm, z.id) then
+                local made = addClientIn(sm, z.id)
+                have = clientsByArea(sm)
+                if made then
                     n = n + 1
                     log("Bends: a new client in %s (%d of %d)", z.id, n, z.clients + extra)
                 end
@@ -809,7 +816,7 @@ local function hideoutAreas()
         end
     end
     if not missing then return S.hides end
-    for _, a in ipairs(FindAllOf("rentAppartmentArea_C") or {}) do
+    for _, a in ipairs(Core.actors("/Game/Interactive/rentAppartmentArea.rentAppartmentArea_C") or FindAllOf("rentAppartmentArea_C") or {}) do
         pcall(function()
             if not a:IsValid() then return end
             local id = a.HideoutID:ToString()
@@ -891,6 +898,25 @@ function Bends.rented(h, area)
         if S.hideSet then S.hideSet[h.id] = nil end
         S.hideDone, S.hideTries, S.hideAt = false, 0, 0
     end
+end
+
+-- For such a hideout that is offered by a rule of its own (coop/harbor.lua): its row and its
+-- area ask for `level` when `open`, for a level nobody has otherwise. False until the
+-- hideout is set up here.
+function Bends.offer(h, open, level)
+    local area = S.hides and S.hides[h.id]
+    if not (S.hideSet and S.hideSet[h.id] and area and valid(area)) then return false end
+    local want = open and level or HELD_LEVEL
+    local ok = pcall(function()
+        asset(HIDE_DB):FindRow(h.id)[HF.level] = want
+        area.areaMinLevel = want
+    end)
+    if not ok then return false end
+    pcall(function()
+        local am = Core.find("appartmentManager_C")
+        if valid(am) then am:refreshAppartments() end
+    end)
+    return true
 end
 
 local function music(player)
@@ -1425,6 +1451,12 @@ local function tick()
     -- (an area of another part of the mod whose actor has left the world)
     for id, a in pairs(S.areas) do
         if not valid(a) then S.areas[id], S.given[id], S.restored[id] = nil, nil, nil end
+    end
+    -- (a hideout another part has handed in does not wait for a sale area to come into the
+    -- world: who loads a save in it has it rented from the start)
+    if S.hides and not S.hideDone and next(S.areas) == nil then
+        local okh, eh = pcall(hideout)
+        if not okh then log("Bends: hideout: %s", tostring(eh)) end
     end
     if next(S.areas) == nil then return end
     local sam = manager()

@@ -54,6 +54,7 @@ local function apply(restore)
                 local value = k.inverse and s.base / factor or s.base * factor
                 if k.whole then value = math.floor(value + 0.5) end
                 obj[k.var] = value
+                Core.touched("salesManager_C")
                 log("Scale: %s %s -> %s (%d player(s))", key, tostring(s.base), tostring(value), Scale.players())
                 s.value, s.factor = value, factor
             end)

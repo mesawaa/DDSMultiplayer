@@ -75,6 +75,7 @@ local function tendSectorC(q)
         if type(id) == "number" and id > 0 and q.taskCompleted[id + 1] ~= true then
             q:markTaskStatus(id, 1)
             q.SectorUnlockTaskID = 0
+            Core.touched("questManager_C")
             log("Facts: your step to unlock sector C is done")
         end
     end)
@@ -119,6 +120,7 @@ local ballena = { own = false, borrowed = false, mark = nil, world = false, gues
 
 local function setProtection(q, value)
     pcall(function() q.ballenaProtection = value end)
+    Core.touched("questManager_C")
 end
 
 -- The protection the world has right now (host: anybody's; guest: as the host said).
@@ -269,7 +271,7 @@ local function tendAtms(q)
     end
     pcall(function()
         local computer = Repl.singleton("mainComputer_C")
-        if computer and computer.bankAvailable ~= true then computer.bankAvailable = true end
+        if computer and computer.bankAvailable ~= true then computer.bankAvailable = true Core.touched("mainComputer_C") end
     end)
     atm.done = true
     if switched > 0 then
@@ -432,6 +434,7 @@ local function tendSectorB(q)
         q:forceUnlockSecondZone()
     end)
     pcall(function() q.secondMapZoneUnlocked = true end)
+    Core.touched("questManager_C")
     local how = "the game's own step"
     if not hadSectorB(q) then
         -- what the game's step does, in its order: the tip, the two ways past the wall,
@@ -612,6 +615,7 @@ local function tendFirstOrder(q)
     if made <= 0 or not taskClosed(q, made) then
         if id > 0 then
             q.firstOwnOrderTaskID = 0
+            Core.touched("questManager_C")
             log("Facts: the package of task %d is another player's order; this player's story has not come to its first order yet", id)
         end
         return
@@ -623,6 +627,7 @@ local function tendFirstOrder(q)
         if package_ and package_ > made and not taskClosed(q, package_) then
             q.firstOwnOrderTaskID = package_
             q.firstOwnOrderWasReceived = true
+            Core.touched("questManager_C")
             log("Facts: the package of task %d counts as your first own order; collecting it brings the work station step", package_)
         end
         return

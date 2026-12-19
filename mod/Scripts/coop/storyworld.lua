@@ -151,7 +151,7 @@ local function repoint(q)
             merged[dup] = nil
         else
             for _, name in ipairs(TASK_NUMBERS) do
-                pcall(function() if q[name] == dup then q[name] = m.keep end end)
+                pcall(function() if q[name] == dup then q[name] = m.keep Core.touched("questManager_C") end end)
             end
             for _, tr in ipairs(Core.actors(FURNITURE) or {}) do
                 pcall(function() if Core.alive(tr) and tr.taskID == dup then tr.taskID = m.keep end end)
@@ -179,6 +179,7 @@ local function mergeSteps(q, Story)
                 else
                     local keep = open[key]
                     q.taskCompleted[id + 1] = true
+                    Core.touched("questManager_C")
                     merged[id] = { keep = keep, at = os.clock() }
                     StoryWorld.stats.merged = StoryWorld.stats.merged + 1
                     pcall(Story.removeMarkers, { [id] = true })

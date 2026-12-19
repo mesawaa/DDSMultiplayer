@@ -139,6 +139,16 @@ local function cityIn()
     return line:match("^in%s+(%S+)")
 end
 
+-- The addon says "home" before that when a save is loaded inside the city: what is round the
+-- player is in, the rest is still being built. Enough for the areas and the rented rooms.
+local function homeIn()
+    local f = io.open(Kowloon.DIR .. "/state.txt", "r")
+    if not f then return false end
+    local line = f:read("l") or ""
+    f:close()
+    return line:match("^home") ~= nil or line:match("^in%s") ~= nil
+end
+
 -- city.zone: B the city's box, Z an area's share of it (y from, to; west to east), S a place
 -- where a client waits, H a room to rent, V a bare room the mod sets up itself (the slot
 -- machines, the dance floor, the barber, the shop: key, floor, middle, half sizes, door)
@@ -504,8 +514,8 @@ local function tick()
         return
     end
     if S.failed or os.clock() < S.lookAt then return end
-    S.lookAt = os.clock() + 4
-    if not cityIn() then return end
+    S.lookAt = os.clock() + 1
+    if not homeIn() then return end
     local city = sites()
     if not city then
         if not S.told.sites then
@@ -898,7 +908,7 @@ function Kowloon.venue(key, range)
     if now - venueAt > 3 then venueAt, venueIn = now, cityIn() ~= nil end
     if not venueIn then return nil end
     if range then
-        local l = player:K2_GetActorLocation()
+        local l = Core.playerAt(player)
         if math.abs(l.X - v.x) > range or math.abs(l.Y - v.y) > range or math.abs(l.Z - v.floor) > 1500 then return nil end
     end
     return v

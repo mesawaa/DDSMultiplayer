@@ -193,10 +193,12 @@ end }
 MANAGERS.psychedelicGangManager_C = { feature = "Orders", interval = 3 }
 
 -- Nearby actors of these classes (and their subclasses) are left alone: NPCs run their
--- own AI in each world, the player is per-player, and managers are handled above.
+-- own AI in each world, the player is per-player, and managers are handled above. The
+-- player's phone (telephoneBP, hung on the player and so always near) is each player's own.
 -- A gang's dead drops and its cash deposit belong to one player's dealings with that gang
 -- (every player has their own gang state): they are not copied between the games.
 local SKIP_BASES = { "/Script/Engine.Pawn", "/Game/Player/playerCharacterBP.playerCharacterBP_C",
+    "/Game/Player/Telephone/telephoneBP.telephoneBP_C",
     "/Game/WorldControlers/Gangs/gangDeadDropBase.gangDeadDropBase_C",
     "/Game/Interactive/Containers/Special/ContainerMoneyDeposit.ContainerMoneyDeposit_C" }
 
@@ -395,6 +397,24 @@ local LOGS = {
     mainComputer_C = { { "messagesUsers", "messagesList", "messagesMine" } },
 }
 
+-- Whether the array text `text` is `old` with elements added at its end (found without taking
+-- the two apart: the orders are a megabyte of text in a long save).
+local function appended(old, text)
+    local n = #old
+    return n > 2 and #text > n and text:byte(n) == 44 and text:sub(1, n - 1) == old:sub(1, n - 1)
+end
+
+-- The texts taken apart while one change is worked out: the same two are needed twice.
+local apart = {}
+local function elements(text)
+    local list = apart[text]
+    if not list then
+        list = Repl.splitArray(text)
+        apart[text] = list
+    end
+    return list
+end
+
 -- What to send along with `changed` (name -> text) of a manager: `base` is what the others
 -- last had from us. Returns cells (name -> list of changed element numbers) and logs
 -- (group number as text -> { rm, add }); either can be nil.
@@ -420,8 +440,9 @@ local function managerDeltas(className, base, now, changed)
     end
     for name, text in pairs(changed) do
         local old = base[name]
-        if not inLog[name] and not hostOnly(name) and type(old) == "string" and text:sub(1, 1) == "(" and old:sub(1, 1) == "(" then
-            local a, b = Repl.splitArray(old), Repl.splitArray(text)
+        if not inLog[name] and not hostOnly(name) and type(old) == "string" and text:sub(1, 1) == "(" and old:sub(1, 1) == "("
+            and not appended(old, text) then
+            local a, b = elements(old), elements(text)
             if #a == #b and #b > 1 then
                 local list = {}
                 for i = 1, #b do
@@ -506,6 +527,123 @@ local function mergeManager(obj, className, values, data)
     return kept
 end
 
+-- A long array of a manager in which some elements changed, or to which elements were added
+-- at the end (a new order, client or task), travels as just those elements: `pk[name]` =
+-- { n = its length, from = the length it grew from (nil when it kept its length), e = { { i,
+-- text }, ... } }, and the name leaves `changed`. The orders alone were 1.1 MB of text in a
+-- long save, sent whole for each new order. The receiver puts the elements into its own copy;
+-- one that does not hold what the elements were made against asks for the whole (stneed).
+local PACK_MIN = 2000      -- shorter texts go whole
+local function packElements(className, base, now, changed, cells, obj)
+    local pack = nil
+    local inLog = {}
+    for _, group in ipairs(LOGS[className] or {}) do
+        for _, name in ipairs(group) do inLog[name] = true end
+    end
+    for name, text in pairs(changed) do
+        local old = base[name]
+        if not inLog[name] and #text >= PACK_MIN and type(old) == "string" and text:sub(1, 1) == "(" and old:sub(1, 1) == "(" then
+            local list = cells and cells[name]
+            local e, from, total = nil, nil, nil
+            if not list and appended(old, text) then
+                local ok, n = pcall(function() return obj[name]:GetArrayNum() end)
+                if ok and type(n) == "number" then
+                    local new = Repl.splitArray("(" .. text:sub(#old + 1))
+                    if #new > 0 and #new < n then
+                        e, from, total = {}, n - #new, n
+                        for i, t in ipairs(new) do e[i] = { from + i, t } end
+                    end
+                end
+            end
+            local a, b = {}, {}
+            if not e then
+                a, b = elements(old), elements(text)
+                total = #b
+            end
+            if e then
+                -- (only added to: done)
+            elseif list then
+                e = {}
+                for _, i in ipairs(list) do e[#e + 1] = { i, b[i] } end
+            elseif #b > #a and #a > 0 then
+                local same = true
+                for i = 1, #a do
+                    if a[i] ~= b[i] then same = false break end
+                end
+                if same then
+                    e, from = {}, #a
+                    for i = #a + 1, #b do e[#e + 1] = { i, b[i] } end
+                end
+            end
+            if e then
+                pack = pack or {}
+                pack[name] = { n = total, from = from, e = e }
+            end
+        end
+    end
+    for name in pairs(pack or {}) do changed[name] = nil end
+    return pack
+end
+
+-- The receiver's side: the packed arrays become whole texts in `v` again, made from this
+-- game's own copy. Returns the names that could not be made (asked for whole) and those where
+-- this game's copy is longer than the sender's (it holds something the sender does not), and
+-- name -> text of those that are our own array with elements added.
+local function unpackElements(obj, className, data)
+    local need, longer, grown = nil, nil, nil
+    if type(data.pk) ~= "table" then return need, longer end
+    if type(data.v) ~= "table" then data.v = {} end
+    for name, p in pairs(data.pk) do
+        local ok = false
+        if type(name) == "string" and type(p) == "table" and type(p.e) == "table" and tonumber(p.n) then
+            local own = wire(className, Repl.export(obj, { name }))[name]
+            local isList = type(own) == "string" and own:sub(1, 1) == "("
+            -- only added to, and ours is as long as what it grew from: put behind ours as text
+            local from = tonumber(p.from)
+            if isList and from and from > 0 and #own > 2 and #p.e > 0 and from + #p.e == tonumber(p.n) then
+                local got, n = pcall(function() return obj[name]:GetArrayNum() end)
+                if got and n == from then
+                    local new = {}
+                    for k, pair in ipairs(p.e) do
+                        if type(pair) ~= "table" or tonumber(pair[1]) ~= from + k or type(pair[2]) ~= "string" then new = nil break end
+                        new[k] = pair[2]
+                    end
+                    if new then
+                        ok = true
+                        data.v[name] = own:sub(1, -2) .. "," .. table.concat(new, ",") .. ")"
+                        grown = grown or {}
+                        grown[name] = data.v[name]
+                    end
+                end
+            end
+            local mine = not ok and isList and Repl.splitArray(own) or nil
+            if mine and (p.from == nil or #mine == tonumber(p.from)) then
+                ok = true
+                for _, pair in ipairs(p.e) do
+                    local i = tonumber(pair[1])
+                    if type(pair) ~= "table" or not i or type(pair[2]) ~= "string" then ok = false break end
+                    -- (an element changed past our end: this game is behind; the whole is asked for)
+                    if p.from == nil and mine[i] == nil then ok = false break end
+                    mine[i] = pair[2]
+                end
+                if ok then
+                    data.v[name] = Repl.joinArray(mine)
+                    if #mine > tonumber(p.n) then
+                        longer = longer or {}
+                        longer[name] = true
+                    end
+                end
+            end
+        end
+        if not ok then
+            need = need or {}
+            need[#need + 1] = name
+            if data.ix then data.ix[name] = nil end
+        end
+    end
+    return need, longer, grown
+end
+
 ---------------------------------------------------------------- change tracking
 
 local tracked = {}   -- id -> { base = name -> text }
@@ -552,9 +690,12 @@ end
 
 -- Compares obj with its last known state and sends what changed. `full` forces sending
 -- every variable this side may send (used when a guest has just arrived).
-local function diff(id, obj, className, allHostOnly, targets, full)
+local function diff(id, obj, className, allHostOnly, targets, full, only, tail)
+    -- (only: the variables to compare, not all of them; the first comparison is always whole;
+    -- tail: arrays of those that were only appended to, see Repl.export)
+    if only and not tracked[id] then only, tail = nil, nil end
     local p0 = Core.profile and os.clock()
-    local now = wire(className, Repl.export(obj, names(obj, className)))
+    local now = wire(className, Repl.export(obj, only or names(obj, className), nil, tail))
     if p0 then Core.mark("  read " .. className, os.clock() - p0) end
     local t = tracked[id]
     if not t then
@@ -595,21 +736,32 @@ local function diff(id, obj, className, allHostOnly, targets, full)
         if ok then cells, logs = c, l end
         if p1 then Core.mark("  deltas " .. className, os.clock() - p1) end
     end
-    tracked[id].base = now
+    local pack = nil
+    if count > 0 and not full and MANAGERS[className] then
+        local ok, pk = pcall(packElements, className, t.base, now, changed, cells, obj)
+        apart = {}
+        if ok then pack = pk elseif Core.config.Verbose then log("Sync: packing %s failed: %s", className, tostring(pk)) end
+    end
+    if only then
+        for name, text in pairs(now) do tracked[id].base[name] = text end
+    else
+        tracked[id].base = now
+    end
     if count > 0 then
         sentAt[id] = os.clock()
         local p2 = Core.profile and os.clock()
-        sendTo(targets, "st", { id = id, c = className, v = changed, rows = rows, ix = cells, lg = logs })
+        sendTo(targets, "st", { id = id, c = className, v = changed, rows = rows, ix = cells, lg = logs, pk = pack })
         if p2 then
             local size = 0
             for _, text in pairs(changed) do size = size + #text end
+            for _, p in pairs(pack or {}) do for _, e in ipairs(p.e) do size = size + #e[2] end end
             Core.mark("  send " .. className, os.clock() - p2)
             Core.mark("  sent kB " .. className, size / 1e6)
         end
         Sync.stats.sent = Sync.stats.sent + count
         vlog("Sync: sent %d var(s) of %s", count, id)
     end
-    return count
+    return count, changed
 end
 
 ---------------------------------------------------------------- applying remote state
@@ -620,6 +772,7 @@ local function locate(id, className)
 end
 
 Repl.on("st", function(sender, data)
+    if type(data.v) ~= "table" and type(data.pk) == "table" then data.v = {} end
     if not World.active or type(data.v) ~= "table" or type(data.id) ~= "string" then return end
     if World.role == "host" and not World.inWorld[sender] then return end
     if World.role == "guest" and sender ~= Net.S.owner then return end
@@ -629,13 +782,23 @@ Repl.on("st", function(sender, data)
     if Sync.private[data.id] then
         if World.role == "host" then
             for id in pairs(World.inWorld) do
-                if id ~= sender then Repl.send("st", { id = data.id, c = className, v = data.v, ix = data.ix, lg = data.lg }, id) end
+                if id ~= sender then Repl.send("st", { id = data.id, c = className, v = data.v, rows = data.rows, ix = data.ix, lg = data.lg, pk = data.pk }, id) end
             end
         end
         return
     end
     local obj = locate(data.id, className)
     if not obj then return end
+    local packed = type(data.pk) == "table" and data.pk or nil
+    local need, longer, grown = nil, nil, nil
+    if packed then
+        local okU, n, l, g = pcall(unpackElements, obj, className, data)
+        if okU then need, longer, grown = n, l, g else need = {} for name in pairs(packed) do need[#need + 1] = name end end
+        if need and #need > 0 then
+            Repl.send("stneed", { id = data.id, n = need }, sender)
+            vlog("Sync: %d array(s) of %s could not be put together here; asked for them whole", #need, data.id)
+        end
+    end
     local values, count = {}, 0
     for name, text in pairs(data.v) do
         local allowed = type(name) == "string" and type(text) == "string" and not personal(className, name)
@@ -697,7 +860,7 @@ Repl.on("st", function(sender, data)
             kept = mergeManager(obj, className, values, data)
         end
         for _, fn in ipairs(Sync.beforeApply) do pcall(fn, obj) end
-        Repl.import(obj, values)
+        Repl.import(obj, values, grown)
         if manager then
             if manager.refresh then manager.refresh(obj, values) end
         else
@@ -712,7 +875,8 @@ Repl.on("st", function(sender, data)
     tracked[data.id] = t
     local list = {}
     for name in pairs(values) do list[#list + 1] = name end
-    for name, text in pairs(wire(className, Repl.export(obj, list))) do t.base[name] = text end
+    for name, text in pairs(wire(className, Repl.export(obj, list, nil, grown))) do t.base[name] = text end
+    for name in pairs(longer or {}) do t.base[name] = nil end      -- (ours goes out whole next time)
     if senderRows then
         -- We hold rows the sender does not have yet. Keep the sender's contents as the
         -- baseline so the next comparison sends exactly those rows.
@@ -725,53 +889,278 @@ Repl.on("st", function(sender, data)
             if relay[name] then t.base[name] = relay[name] end
         end
     end
+    -- (what is ours and not the sender's goes out with the next read of the manager)
+    if MANAGERS[className] and (senderRows or kept or (longer and next(longer))) then Sync.touch(className) end
     Sync.stats.applied = Sync.stats.applied + count
     vlog("Sync: applied %d var(s) to %s from %s", count, data.id, Net.name(sender))
     -- The host passes a guest's change on to the other guests.
     if World.role == "host" then
+        -- (packed arrays go on packed: each guest puts them into its own copy)
+        local pk = nil
+        for name, p in pairs(packed or {}) do
+            if relay[name] and not (longer and longer[name]) then
+                relay[name] = nil
+                pk = pk or {}
+                pk[name] = p
+            end
+        end
+        -- (a container's removed and added rows too: another guest may be at it at the same moment)
         for id in pairs(World.inWorld) do
-            if id ~= sender then Repl.send("st", { id = data.id, c = className, v = relay, ix = data.ix, lg = data.lg }, id) end
+            if id ~= sender then Repl.send("st", { id = data.id, c = className, v = relay, rows = data.rows, ix = data.ix, lg = data.lg, pk = pk }, id) end
         end
     end
 end)
 
+-- The other game could not put our packed elements into its copy: the next comparison sends
+-- those arrays whole.
+Repl.on("stneed", function(sender, data)
+    if type(data.id) ~= "string" or type(data.n) ~= "table" then return end
+    local t = tracked[data.id]
+    if not t then return end
+    for _, name in ipairs(data.n) do
+        if type(name) == "string" then t.base[name] = nil end
+    end
+    local className = data.id:match("^s:(.+)$")
+    if className then Sync.touch(className) end
+    vlog("Sync: %s asked for %d array(s) of %s whole", Net.name(sender), #data.n, data.id)
+end)
+
 ---------------------------------------------------------------- mechanism 1: managers
 
-local managerDue = {}
+-- Reading a manager is the expensive part of the sync (every saved variable of it; the
+-- sales manager's take 15 to 50 ms). The game changes its managers only in its own
+-- Blueprint functions and events, and coop/writers.lua lists every one of them that writes
+-- a variable of one, with the variables it writes (tools/mgr_writers.py finds them in the
+-- game's files). Each of those is hooked: after one has run, the variables it writes are
+-- read again and compared, not the whole manager. Besides:
+--   * the whole manager every SAFE seconds; in the first START seconds in a world (loading
+--     a save writes all of them without any Blueprint) every interval for EAGER seconds,
+--     then every SOON seconds;
+--   * the whole manager after the mod's own files changed it (Core.touched, Repl.import);
+--   * after a writer whose event writes more after a delay, those variables a few more
+--     times (LADDER);
+--   * on the host, every interval, the countdowns the managers' tick events count down
+--     (writers.ticking; only the host sends them).
+-- With Experimental.SyncWatch on, or a file syncwatch.txt beside settings.lua (tests), every
+-- manager is also read whole every interval, and a change found in a variable that no
+-- writer announced is logged.
+local SAFE, START, EAGER, SOON = 30, 60, 10, 5
+local LADDER = { 1, 2, 4, 8, 16, 32, 64 }
+local ALL = true                   -- pending[class] == ALL: read the whole manager
+local readAt, fullAt, pending, ladder, startUntil, ownerSeen = {}, {}, {}, {}, 0, nil
+local tickAt = {}
+local forget = {}                  -- class -> growing lists a writer changed in place
+local managerAt = {}               -- the managers by address (Repl.onImport)
+local writers = { writers = {}, ticking = {} }
+local watchFile = false
+do
+    local f = io.open(Core.MOD_DIR .. "/syncwatch.txt", "r")
+    if f then f:close() watchFile = true log("Sync: syncwatch.txt: every manager is also read whole every interval") end
+end
+local function watching() return watchFile or Core.experimental("SyncWatch") end
+Sync.writerRuns = {}
+
+-- pending[class][name]: true, or "add" while every writer since the last read only appended
+-- to that array (adds: such names of the writer): then only its new elements are read.
+local function want(className, list, adds)
+    local p = pending[className]
+    if p == ALL then return end
+    if not p then p = {} pending[className] = p end
+    local host = World.role == "host"
+    for _, name in ipairs(list) do
+        if host or not hostOnly(name) then
+            if adds and adds[name] and p[name] ~= true then p[name] = "add" else p[name] = true end
+        end
+    end
+    if next(p) == nil then pending[className] = nil end
+end
+
+-- For the mod's own writes to a manager: it is read whole soon.
+function Sync.touch(className) if MANAGERS[className] then pending[className] = ALL end end
+Core.onTouch = Sync.touch
+Repl.onImport = function(obj)
+    if applying then return end
+    local className = managerAt[obj:GetAddress()]
+    if className then pending[className] = ALL end
+end
+
+do
+    local ok, list = pcall(require, "coop.writers")
+    if ok and type(list) == "table" and type(list.writers) == "table" then
+        writers = list
+        for _, w in ipairs(list.writers) do
+            local path, props, later, inplace = w[1], w[2], w[3], w[4]
+            local adds = {}
+            for className, names in pairs(w[5] or {}) do
+                adds[className] = {}
+                for _, n in ipairs(names) do adds[className][n] = true end
+            end
+            Core.Hooks.add(path, function()
+                for className, names in pairs(props) do want(className, names, adds[className]) end
+                for className, names in pairs(inplace or {}) do
+                    local f = forget[className] or {}
+                    forget[className] = f
+                    for _, n in ipairs(names) do f[n] = true end
+                    -- (dropped now as well: what reads the list before the manager's next
+                    -- read, to change it and write it back, must not get the old elements)
+                    local obj = Repl.singleton(className)
+                    if obj then
+                        for _, n in ipairs(names) do pcall(Repl.forgetKept, obj, n) end
+                    end
+                end
+                if later then
+                    local now = os.clock()
+                    for className, names in pairs(later) do
+                        local l = ladder[className]
+                        if l and l.step <= #LADDER then
+                            l.again = true
+                            for _, n in ipairs(names) do l.names[n] = true end
+                        else
+                            local set = {}
+                            for _, n in ipairs(names) do set[n] = true end
+                            ladder[className] = { from = now, step = 1, names = set }
+                        end
+                    end
+                end
+                if Core.profile then Sync.writerRuns[path] = (Sync.writerRuns[path] or 0) + 1 end
+            end)
+        end
+    else
+        log("Sync: no list of the game's writers (%s); managers are read whole every interval", tostring(list))
+        START = math.huge
+    end
+end
+
+local function startWindow()
+    startUntil = os.clock() + START
+end
+
+-- How long after a whole read a manager is read whole again.
+local function wholeGap(m, now)
+    if now >= startUntil then return SAFE end
+    if now < startUntil - (60 - EAGER) then return m.interval end
+    return math.max(SOON, m.interval)
+end
+
+-- How overdue a manager is (smaller first), or nil when it need not be read now.
+local function urgency(className, m, now)
+    local last = readAt[className] or -1e9
+    local l = ladder[className]
+    if l and l.step <= #LADDER and now - l.from >= LADDER[l.step] then
+        l.step = l.step + 1
+        local list = {}
+        for n in pairs(l.names) do list[#list + 1] = n end
+        want(className, list)
+        if l.step > #LADDER and l.again then l.from, l.step, l.again = now, 1, nil end
+    end
+    if World.role == "host" and writers.ticking[className] and now - (tickAt[className] or -1e9) >= m.interval then
+        tickAt[className] = now
+        want(className, writers.ticking[className])
+    end
+    local full = fullAt[className] or -1e9
+    if pending[className] and now - last >= m.interval then return last - 1e6 end
+    if now - full >= wholeGap(m, now) then return full end
+    if watching() and now - full >= m.interval then return full + 1e6 end
+    return nil
+end
+
+-- The variables of a pending set that this side compares, a log group always whole.
+local function pendingNames(obj, className, set)
+    local saved = {}
+    for _, name in ipairs(Repl.savedVars(obj)) do saved[name] = true end
+    for _, group in ipairs(LOGS[className] or {}) do
+        for _, name in ipairs(group) do
+            if set[name] then
+                for _, n in ipairs(group) do set[n] = true end
+                break
+            end
+        end
+    end
+    local list = {}
+    for name in pairs(set) do
+        if saved[name] and not personal(className, name) and not localOnly(obj, className, name) then list[#list + 1] = name end
+    end
+    return list
+end
+
+local function readManager(className, m, targets, full)
+    local obj = Repl.singleton(className)
+    if not obj then return end
+    local now = os.clock()
+    local set = pending[className]
+    local due = full or now - (fullAt[className] or -1e9) >= wholeGap(m, now)
+    local whole = due or set == nil or set == ALL or not tracked["s:" .. className]
+    local announced = set
+    if due or now < startUntil then announced = ALL end
+    readAt[className], pending[className] = now, nil
+    if whole then fullAt[className] = now end
+    if forget[className] then
+        for name in pairs(forget[className]) do pcall(Repl.forgetKept, obj, name) end
+        forget[className] = nil
+    end
+    managerAt[obj:GetAddress()] = className
+    local only, tail = nil, nil
+    if not whole then
+        only = pendingNames(obj, className, set)
+        if #only == 0 then return end
+        for _, name in ipairs(only) do
+            if set[name] == "add" then tail = tail or {} tail[name] = true end
+        end
+    end
+    local a = Core.profile and os.clock()
+    if Sync.onRead then pcall(Sync.onRead, className, only, announced) end     -- (tests)
+    local ok, e, changed = pcall(diff, "s:" .. className, obj, className, m.hostOnlyAll, targets, full, only, tail)
+    if a then
+        local took = os.clock() - a
+        Core.mark((only and "manager part " or "manager ") .. className, took)
+        if only and took > 0.05 then log("Sync: reading %s of %s took %.0f ms", table.concat(only, ","), className, 1000 * took) end
+    end
+    if not ok then log("Sync: %s failed: %s", className, tostring(e)) return end
+    if announced ~= ALL and type(changed) == "table" and watching() then
+        local list = {}
+        for name in pairs(changed) do
+            -- (a name a delayed writer will still have read again is announced: the detector
+            -- reads every interval and may see it between two of those reads)
+            local l = ladder[className]
+            local laddered = l and l.step <= #LADDER and l.names[name]
+            if not hostOnly(name) and not laddered and not (type(announced) == "table" and announced[name]) then list[#list + 1] = name end
+        end
+        if #list > 0 then
+            table.sort(list)
+            log("Sync: unannounced change of %s: %s", className, table.concat(list, ","))
+            if watchFile then
+                local f = io.open(Core.MOD_DIR .. "/syncwatch_log.txt", "a")
+                if f then
+                    f:write(string.format("%s %s %s: %s\n", os.date("%H:%M:%S"), tostring(World.role), className, table.concat(list, ",")))
+                    f:close()
+                end
+            end
+        end
+    end
+end
 
 local function pollManagers(full, onlyTarget)
     local targets = onlyTarget and { onlyTarget } or World.targets()
     if #targets == 0 then return end
     local now = os.clock()
-    -- Comparing a manager means reading every saved variable of it, which takes a while:
-    -- on the timer only one manager is looked at per tick, the most overdue first.
-    local pick, pickDue = nil, nil
+    local player = Core.player()
+    local owner = player and player:GetAddress() or nil
+    if owner ~= ownerSeen then ownerSeen = owner startWindow() end
+    if full then
+        for className, m in pairs(MANAGERS) do
+            if Core.enabled(m.feature) then readManager(className, m, targets, true) end
+        end
+        return
+    end
+    -- one manager per tick, the most overdue first
+    local pick, pickScore = nil, nil
     for className, m in pairs(MANAGERS) do
-        local due = managerDue[className] or 0
-        if Core.enabled(m.feature) and (full or now >= due) then
-            if full then
-                managerDue[className] = now + m.interval
-                local obj = Repl.singleton(className)
-                if obj then
-                    local ok, e = pcall(diff, "s:" .. className, obj, className, m.hostOnlyAll, targets, full)
-                    if not ok then log("Sync: %s failed: %s", className, tostring(e)) end
-                end
-            elseif not pick or due < pickDue then
-                pick, pickDue = className, due
-            end
+        if Core.enabled(m.feature) then
+            local score = urgency(className, m, now)
+            if score and (not pick or score < pickScore) then pick, pickScore = className, score end
         end
     end
-    if pick then
-        local m = MANAGERS[pick]
-        managerDue[pick] = now + m.interval
-        local obj = Repl.singleton(pick)
-        if obj then
-            local a = Core.profile and os.clock()
-            local ok, e = pcall(diff, "s:" .. pick, obj, pick, m.hostOnlyAll, targets, false)
-            if a then Core.mark("manager " .. pick, os.clock() - a) end
-            if not ok then log("Sync: %s failed: %s", pick, tostring(e)) end
-        end
-    end
+    if pick then readManager(pick, MANAGERS[pick], targets, false) end
 end
 
 -- Sends pending changes of one manager right away instead of on its timer. Used where a
@@ -782,7 +1171,7 @@ function Sync.pushNow(className)
     if not m or #targets == 0 or not Core.enabled(m.feature) then return end
     local obj = Repl.singleton(className)
     if not obj then return end
-    managerDue[className] = os.clock() + m.interval
+    readAt[className], fullAt[className], pending[className] = os.clock(), os.clock(), nil
     local ok, e = pcall(diff, "s:" .. className, obj, className, m.hostOnlyAll, targets, false)
     if not ok then log("Sync: %s failed: %s", className, tostring(e)) end
 end
@@ -818,7 +1207,23 @@ local function textHash(key, text)
 end
 
 local function checksum(obj, className, m)
-    local values = wire(className, Repl.export(obj, names(obj, className)))
+    -- What the reads found, while no writer has run since they did (a whole read comes at
+    -- least every SAFE seconds); a fresh read otherwise.
+    local t = tracked["s:" .. className]
+    local values = nil
+    local set = pending[className]
+    if t and t.base and not set and fullAt[className] then
+        values = t.base
+    elseif t and t.base and type(set) == "table" and fullAt[className] and not forget[className] then
+        -- (only these were written since: they are read, the rest is as the reads found it)
+        values = {}
+        for name, text in pairs(t.base) do values[name] = text end
+        local some = {}
+        for name in pairs(set) do some[name] = true end
+        for name, text in pairs(wire(className, Repl.export(obj, pendingNames(obj, className, some)))) do values[name] = text end
+    else
+        values = wire(className, Repl.export(obj, names(obj, className)))
+    end
     local keys = {}
     for name in pairs(values) do
         if not (m.hostOnlyAll or hostOnly(name)) then keys[#keys + 1] = name end
@@ -1477,7 +1882,9 @@ end)
 ---------------------------------------------------------------- lifecycle
 
 World.listen("start", function()
-    tracked, managerDue, skipClass, mismatch, containerClass = {}, {}, {}, {}, {}
+    tracked, readAt, fullAt, pending, ladder, tickAt, managerAt, forget = {}, {}, {}, {}, {}, {}, {}, {}
+    skipClass, mismatch, containerClass = {}, {}, {}
+    startWindow()
     urgent, relaxed, lookedAt, scanned = {}, {}, {}, nil
     lastMinutes, clockDue = nil, 0
 end)
@@ -1485,7 +1892,7 @@ end)
 World.listen("stop", function()
     Repl.forgetGrowing()
     textHashes = {}
-    tracked, managerDue = {}, {}
+    tracked, readAt, fullAt, pending, ladder, tickAt, managerAt, forget = {}, {}, {}, {}, {}, {}, {}, {}
     sentAt, sweeps = {}, {}
     Sync.private = {}
 end)

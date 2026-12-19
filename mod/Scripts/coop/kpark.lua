@@ -385,6 +385,7 @@ end
 local state = { on = false, checkAt = 0, l = nil, yaw = nil, near = false }
 
 Core.onTick(function()
+    if not KPark.ON and #folk.list == 0 then return end
     if not live() then return end
     local now = os.clock()
     if now >= state.checkAt then

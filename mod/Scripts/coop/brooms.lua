@@ -81,6 +81,8 @@ local function nearAny(l, range)
     return false
 end
 
+local doorsAt, doorsFrom = 0, 0     -- the next look, and when the player came near
+
 local function doors()
     local n = 0
     for _, a in ipairs(Core.actors("/Game/Interactive/doorBase.doorBase_C") or {}) do
@@ -288,10 +290,16 @@ Core.every(2, function()
         if built then clear() end
         return
     end
-    if built and built.owner ~= player:GetAddress() then built, set = nil, {} end
+    if built and built.owner ~= player:GetAddress() then built, set, doorsFrom, doorsAt = nil, {}, os.clock(), 0 end
     local l = player:K2_GetActorLocation()
     local near = nearAny(l)
-    if near then pcall(doors) end
+    -- (often while the player has just come near, then seldom: the doors of the Bends come in once)
+    local now = os.clock()
+    if not near then doorsFrom, doorsAt = now, 0 end
+    if near and now >= doorsAt then
+        doorsAt = now + (now - doorsFrom < 30 and 2 or 15)
+        pcall(doors)
+    end
     -- (taken down only well outside the range: a player at its edge would have them made over and over)
     if built and not near and not nearAny(l, BRooms.RANGE * 1.4) then
         clear()

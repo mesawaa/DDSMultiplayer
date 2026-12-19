@@ -52,9 +52,9 @@ end
 local file = nil
 local function line(text, width)
     if #text < width then text = text .. string.rep(" ", width - #text) end
-    file:write(text, "\n")
-    file:flush()
+    return text .. "\n"
 end
+local UNREAD = line("component: (being read)", 260) .. line("model: (not read yet)", 200)
 local function note(self, mesh)
     if not path and not setUp() then return end
     if not file then
@@ -63,16 +63,15 @@ local function note(self, mesh)
     end
     MeshLog.n = MeshLog.n + 1
     file:seek("set", 0)
-    line(os.date("%Y-%m-%d %H:%M:%S") .. " call " .. MeshLog.n .. ", running: " .. who(), 160)
     -- (the names last: reading one of a freed object can itself end the game, and the line above is written by then)
-    line("component: (being read)", 260)
-    line("model: (not read yet)", 200)
+    file:write(line(os.date("%Y-%m-%d %H:%M:%S") .. " call " .. MeshLog.n .. ", running: " .. who(), 160), UNREAD)
+    file:flush()
     local c, m = "?", "?"
     pcall(function() c = self:get():GetFullName() end)
-    file:seek("set", 161)
-    line("component: " .. c, 260)
     pcall(function() local o = mesh:get() m = (o and o:IsValid()) and o:GetFullName() or "none" end)
-    line("model: " .. m, 200)
+    file:seek("set", 161)
+    file:write(line("component: " .. c, 260), line("model: " .. m, 200))
+    file:flush()
 end
 
 ---------------------------------------------------------------- the last step

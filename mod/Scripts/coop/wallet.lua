@@ -861,6 +861,7 @@ local function buy(a)
     if st.amount <= 0 or st.cost > st.cash then return end
     local c = computer()
     c.playerCryptoCount = c.playerCryptoCount + st.amount
+    Core.touched("mainComputer_C")
     if st.source == 0 then
         c.MoneyToLaunder = c.MoneyToLaunder - st.cost
     else

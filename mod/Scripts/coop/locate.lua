@@ -389,7 +389,18 @@ local function hideAll()
     for _, m in ipairs(W.pool) do hideOne(m) end
 end
 
-local function at(slot, x, y) slot:SetPosition({ X = x, Y = y }) end
+-- (a slot that stays within a quarter of a pixel is not moved)
+local lastAt = setmetatable({}, { __mode = "k" })
+local function at(slot, x, y)
+    local p = lastAt[slot]
+    if p then
+        if math.abs(p[1] - x) < 0.25 and math.abs(p[2] - y) < 0.25 then return end
+        p[1], p[2] = x, y
+    else
+        lastAt[slot] = { x, y }
+    end
+    slot:SetPosition({ X = x, Y = y })
+end
 
 -- (the engine has no SetRenderTransformAngle: the whole transform is set)
 local function turn(w, angle)
@@ -397,10 +408,9 @@ local function turn(w, angle)
 end
 
 local function show(w, yes, m)
-    local key = tostring(w:GetAddress())
     m.vis = m.vis or {}
-    if m.vis[key] ~= yes then
-        m.vis[key] = yes
+    if m.vis[w] ~= yes then
+        m.vis[w] = yes
         w:SetVisibility(yes and HIT_NOTHING or COLLAPSED)
     end
 end
@@ -480,6 +490,7 @@ local function drawNote(st)
     end
 end
 
+local view = { at = 0 }         -- the size of the picture, looked at twice a second
 local function frame()
     if note or W.note then
         local st = Hud.state()
@@ -503,13 +514,18 @@ local function frame()
     if W.hud ~= st.address then W.hud, W.pool, W.tri, W.note = st.address, {}, nil, nil end
     local pc = player:GetController()
     if not valid(pc) then return end
-    local w, h = {}, {}
-    pc:GetViewportSize(w, h)
-    local pw, ph = tonumber(w.SizeX) or 1920, tonumber(h.SizeY) or 1080
-    local scale = 1
-    pcall(function() scale = StaticFindObject("/Script/UMG.Default__WidgetLayoutLibrary"):GetViewportScale(player) end)
-    if type(scale) ~= "number" or scale <= 0 then scale = 1 end
-    local uw, uh = pw / scale, ph / scale
+    local clock = os.clock()
+    if clock >= view.at then
+        view.at = clock + 0.5
+        local w, h = {}, {}
+        pc:GetViewportSize(w, h)
+        local scale = 1
+        pcall(function() scale = Core.object("/Script/UMG.Default__WidgetLayoutLibrary"):GetViewportScale(player) end)
+        if type(scale) ~= "number" or scale <= 0 then scale = 1 end
+        view.scale = scale
+        view.uw, view.uh = (tonumber(w.SizeX) or 1920) / scale, (tonumber(h.SizeY) or 1080) / scale
+    end
+    local scale, uw, uh = view.scale, view.uw, view.uh
     local cam, fwd, right, up = cameraBasis(pc)
     local me = player:K2_GetActorLocation()
     if not camHalf then pcall(function() camHalf = player.CapsuleComponent:GetScaledCapsuleHalfHeight() end) end
@@ -701,7 +717,9 @@ if LoopInGameThreadWithDelay then
     local failed = 0
     LoopInGameThreadWithDelay(1, function()
         if not live() then return true end
+        local a = Core.profile and os.clock()
         local ok, e = pcall(frame)
+        if a then Core.mark("frame locate", os.clock() - a) end
         if not ok then
             failed = failed + 1
             if failed <= 3 then log("Locate: %s", tostring(e)) end
@@ -762,16 +780,19 @@ end
 -- A press: the mod's key events (none is missed however slow the frames are), or the key seen
 -- going down between two frames (keys the events do not get). Only in the city: elsewhere the
 -- key is left alone.
+local function inTheCity(player)
+    local inCity = false
+    pcall(function()
+        local l = player:K2_GetActorLocation()
+        inCity = Kowloon.holds(l.X, l.Y) and Kowloon.inWorld()
+    end)
+    return inCity
+end
 local function pressed(name)
     if not live() or not on() or press or spent or KEY() ~= name then return end
     local player = World.player()
     if not player or World.joining or typing(player) then return end
-    local inCity = false
-    pcall(function()
-        local l = player:K2_GetActorLocation()
-        inCity = Kowloon.inWorld() and Kowloon.holds(l.X, l.Y)
-    end)
-    if inCity then press = { at = os.clock() } end
+    if inTheCity(player) then press = { at = os.clock() } end
 end
 
 -- (the key in config.lua, bound when the mod starts and again when MOD OPTIONS changes it)
@@ -786,9 +807,17 @@ pcall(bindOwn)
 
 -- (let go before HOLD: the next set; held that long: away)
 local wasDown = false
+local lookAt, inCity = 0, false
 Core.onTick(function()
     if not live() then return end
-    pcall(bindOwn)
+    -- (the key does nothing outside the city: whether the player is in it is looked at twice a second)
+    if os.clock() >= lookAt then
+        lookAt = os.clock() + 0.5
+        pcall(bindOwn)
+        local p = World.player()
+        inCity = p ~= nil and inTheCity(p)
+    end
+    if not inCity and not press and not spent then wasDown = false return end
     local player = World.player()
     if not player or not on() then
         press, spent, wasDown = nil, false, false

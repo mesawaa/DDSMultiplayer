@@ -592,10 +592,18 @@ local function sendAll(targets)
     return count
 end
 
+-- (most floors never get a lab: of those without one a quarter is looked at each time)
+local part = 0
+local function due(i, e)
+    local s = seen[e.key]
+    return s == nil or s.t ~= NONE or i % 4 == part
+end
+
 local function hostLook(targets)
     local out, clock = {}, os.clock()
-    for _, e in ipairs(labs()) do
-        if Core.alive(e.area) then
+    part = (part + 1) % 4
+    for i, e in ipairs(labs()) do
+        if due(i, e) and Core.alive(e.area) then
             local s = read(e.area)
             if s then
                 local before = seen[e.key]
@@ -647,8 +655,9 @@ end
 
 local function guestLook(targets)
     local out, clock, touched = {}, os.clock(), {}
-    for _, e in ipairs(labs()) do
-        if Core.alive(e.area) then
+    part = (part + 1) % 4
+    for i, e in ipairs(labs()) do
+        if due(i, e) and Core.alive(e.area) then
             local s = read(e.area)
             local before = seen[e.key]
             if s then e.t = s.t end

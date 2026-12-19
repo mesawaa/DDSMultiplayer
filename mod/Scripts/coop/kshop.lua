@@ -1371,7 +1371,7 @@ local function fillBags(pl)
         end
     end
     if not bags then return end
-    for _, w in ipairs(FindAllOf("inventoryItemWidget_C") or {}) do
+    for _, w in ipairs(Core.widgetsNamed("inventoryItemWidget_C", true)) do
         pcall(function()
             if not valid(w) or w.parentTag:ToString() ~= "VENDOR" or w.CurAmount ~= 0 then return end
             local id = w.ItemID:ToString()
@@ -1728,7 +1728,7 @@ local function furnitureScreen(player)
     local on = false
     pcall(function() on = player.equipmentShopOpen == true end)
     if not on then return nil end
-    for _, w in ipairs(FindAllOf("EquipmentShopInterfaceWidget_C") or {}) do
+    for _, w in ipairs(Core.widgets(EQ_WIDGET, true) or {}) do
         local key = nil
         pcall(function()
             if not w:IsInViewport() then return end
@@ -1816,17 +1816,21 @@ end)
 ---------------------------------------------------------------- services: answers of the talk
 
 -- Colours the hair dyer's bottles give: a game hair material with other colours.
-local DYES = {
+local ALL_DYES = {
     { id = "MI_hair_dye_green", name = "Green", c = { 0.02, 0.45, 0.08 } }, { id = "MI_hair_dye_pink", name = "Pink", c = { 0.9, 0.12, 0.45 } },
     { id = "MI_hair_dye_purple", name = "Purple", c = { 0.28, 0.03, 0.6 } }, { id = "MI_hair_dye_orange", name = "Orange", c = { 0.95, 0.3, 0.02 } },
     { id = "MI_hair_dye_teal", name = "Teal", c = { 0.0, 0.5, 0.45 } }, { id = "MI_hair_dye_crimson", name = "Crimson", c = { 0.6, 0.0, 0.03 } },
     { id = "MI_hair_dye_yellow", name = "Yellow", c = { 0.9, 0.75, 0.05 } }, { id = "MI_hair_dye_silver", name = "Silver", c = { 0.55, 0.6, 0.68 } },
-    { id = "MI_hair_dye_blue", name = "Cobalt", c = { 0.0, 0.17, 0.5 } },
+    { id = "MI_hair_dye_blue", name = "Cobalt", c = { 0.0, 0.17, 0.5 }, kept = true },
 }
+-- (`kept`: a colour no dyer gives any more, blue hair being the wall's alone, see
+-- coop/wallquest.lua. Hair that has it keeps it.)
+local DYES = {}
+for _, d in ipairs(ALL_DYES) do if not d.kept then DYES[#DYES + 1] = d end end
 KShop.DYES = DYES
 pcall(function()
     local Avatar = require("coop.avatar")
-    for _, d in ipairs(DYES) do
+    for _, d in ipairs(ALL_DYES) do
         local function col(k) return { R = d.c[1] * k, G = d.c[2] * k, B = d.c[3] * k, A = 1 } end
         Avatar.TINTS[d.id] = { from = "MI_ma_hair_03_amy", vectors = { RootColor = col(0.8), TipColor = col(1), Tangent = col(1.05), TangentA = col(1.6),
             TangentB = col(1.2) } }

@@ -1282,7 +1282,7 @@ Core.every(0.2, function()
         return
     end
     local tex = nil
-    for _, w in ipairs(FindAllOf("worldMapUI_Marker_C") or {}) do
+    for _, w in ipairs(Core.widgets(MAP_MARKER_UI, true) or {}) do
         pcall(function()
             local a = w:GetAddress()
             if swapped[a] or not w:IsInViewport() and not valid(w:GetParent()) then return end

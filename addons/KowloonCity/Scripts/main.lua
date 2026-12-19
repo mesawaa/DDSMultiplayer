@@ -33,6 +33,74 @@ local function log(fmt, ...)
 end
 local function ok(o) return o ~= nil and pcall(function() return o:IsValid() end) and o:IsValid() end
 
+-- Objects by their full path from the engine's own table of names, a tenth of a millisecond where UE4SS's
+-- search takes six to thirty (DDSMultiplayer's quickfind.lua, which says how; this is a copy of it).
+do
+    local Quick = { state = "checking", asked = 0 }
+    local CHECKS, MISSES = 4, 40
+
+    function Quick.wrap(find)
+        local helpers, nothing = nil, nil
+        local agreed, missed = 0, 0
+        local rows = {}         -- path -> what the helpers are asked with
+
+        local function valid(o) return o ~= nil and o:IsValid() end
+
+        local function ask(path)
+            if not (helpers and helpers:IsValid()) then
+                helpers = find("/Script/AssetRegistry.Default__AssetRegistryHelpers")
+                if not valid(helpers) then error("no helpers") end
+            end
+            local row = rows[path]
+            if not row then
+                local package = path:match("^[^%.]+")
+                row = { ObjectPath = FName(path), PackageName = FName(package), PackagePath = FName(package:match("^(.+)/")),
+                        AssetName = FName(path:match("([^%./:]+)$")), AssetClass = FName("Object") }
+                rows[path] = row
+            end
+            if helpers:IsAssetLoaded(row) ~= true then return nil end
+            local o = helpers:GetAsset(row)
+            return valid(o) and o or nil
+        end
+
+        return function(path, ...)
+            if Quick.state == "off" or type(path) ~= "string" or select("#", ...) ~= 0
+                or not (path:sub(1, 6) == "/Game/" or path:sub(1, 8) == "/Engine/") or not path:find("%.[^%./]+$") then
+                return find(path, ...)
+            end
+            local ok, o = pcall(ask, path)
+            if not ok then
+                Quick.state, Quick.why = "off", tostring(o)
+                return find(path)
+            end
+            Quick.asked = Quick.asked + 1
+            if Quick.state == "checking" then
+                local slow = find(path)
+                if valid(slow) then
+                    if o and o:GetAddress() == slow:GetAddress() then
+                        agreed = agreed + 1
+                        if agreed >= CHECKS then Quick.state = "on" end
+                    elseif o then
+                        Quick.state, Quick.why = "off", string.format("%s for %s", o:GetFullName(), path)
+                    else
+                        -- (the slow search also gives what the engine is still bringing in)
+                        missed = missed + 1
+                        if missed >= MISSES then Quick.state, Quick.why = "off", "nothing for " .. path end
+                    end
+                end
+                return slow
+            end
+            if o then return o end
+            -- (what the slow search gives for nothing: an object that is not valid)
+            if nothing == nil then nothing = find("/Script/CoreUObject.DDSMPNothing") or false end
+            return nothing or nil
+        end
+    end
+
+    StaticFindObject = Quick.wrap(StaticFindObject)
+    QUICKFIND = Quick
+end
+
 local cache = {}
 OBJ_AT = {}           -- when what a search found was found (a global: the main chunk has no room for a local)
 local obj
@@ -91,9 +159,16 @@ obj = function(path)
     -- a material, model, pose or class once nothing in the world uses it (the city left behind, a part of
     -- the map put away), and a kept reference can then pass for good while it points at something else.
     -- (Asking the loader is quick; a search of the engine's objects by name takes many milliseconds.)
+    -- (what the loader gave is used again for half a second: in the city a handful of assets are asked for on
+    -- every frame, and each asking is a line in the log)
+    local k = OBJ_AT[0]
+    if not k then k = {} OBJ_AT[0] = k end
+    local had = k[path]
+    if had and os.clock() - had.at < 0.5 and ok(had.o) then return had.o end
     pcall(function() o = LoadAsset(path) end)
     if ok(o) then
         cache[path] = true
+        k[path] = { o = o, at = os.clock() }
         return o
     end
     if cache[path] == true then return nil end
@@ -295,9 +370,12 @@ local function kill(a)
     return done
 end
 
+-- What a group had is taken out a little every frame (a yard is hundreds of pieces): put in a line here, and
+-- destroyed by leave() below.
 local function unload(live)
-    for _, c in pairs(live.carriers) do kill(c.actor) st.carriers = st.carriers - 1 end
-    for _, a in ipairs(live.actors) do kill(a) end
+    local line = st.leaving
+    for _, c in pairs(live.carriers) do line[#line + 1] = c.actor st.carriers = st.carriers - 1 end
+    for _, a in ipairs(live.actors) do line[#line + 1] = a end
     st.copies = st.copies - live.copies
     live.carriers, live.actors, live.lamps, live.on, live.at, live.copies = {}, {}, {}, false, 1, 0
 end
@@ -306,11 +384,48 @@ local walkmap = nil    -- the ways people walk (city.walk), read when first want
 -- (what takes each part out of the world; one table, as the main chunk is at Lua's limit of 200 locals)
 local OFF = {}
 
+-- destroys what waits in the line, `seconds` of it (nil: all)
+function OFF.leave(s, seconds)
+    local line, t0 = s.leaving, os.clock()
+    while #line > 0 and (not seconds or os.clock() - t0 < seconds) do
+        kill(line[#line])
+        line[#line] = nil
+    end
+end
+
+-- Kinds that throw no shadow: grass and flowers, and all that stands in the rooms and hangs at their windows (the
+-- lamps of the city throw none, and the sun comes to the rooms through a window at most).
+local LOW = { "grass", "flower", "ground_plant" }
+function OFF.noShadow(g, k)
+    if g.far == 1900 or g.far == 2600 then return true end
+    if k.low == nil then
+        local name = (k.path or ""):match("[^.]*$"):lower()
+        k.low = false
+        for _, w in ipairs(LOW) do if name:find(w, 1, true) then k.low = true end end
+    end
+    return k.low
+end
+
+-- The small aerials on the roofs, 1,300 of them: their own materials are not made for instanced meshes, so each
+-- was a piece of its own to draw. They wear the same picture on a material that is.
+function OFF.aerial(m)
+    local n = m:GetFName():ToString():match("^roofAntenna0(%d)Mat$")
+    if not n then return nil end
+    local t = "roofAntenna0" .. n .. "Mat_texDiff+Rough"
+    return obj("/Game/AssetPacks/AbandonedFactory/BaseMaterials/m_Base_Material_01.m_Base_Material_01|Albedo=/Game/Textures/RoofAntennas/"
+        .. t .. "." .. t .. "|NormalMap=/Engine/EngineMaterials/DefaultNormal.DefaultNormal")
+end
+
 -- A kind's model is asked for by its name again right before it is set on anything: a kept reference can
 -- point at freed memory while it still passes for good, and setting such a model ends the game. Said in
 -- the log when the kept one was no longer the game's.
 function OFF.fresh(k, where)
     if not k.path then return end
+    -- (asked for a moment ago: the model has been on something of the world since. A group is built piece
+    -- by piece, thousands of pieces of the same few kinds in a row)
+    local t = os.clock()
+    if k.freshAt and t - k.freshAt < 0.25 and ok(k.mesh) then return end
+    k.freshAt = t
     local now = nil
     pcall(function() now = LoadAsset(k.path) end)
     if not ok(now) then return end
@@ -339,6 +454,7 @@ local function drop()
     if not s then return end
     st = s
     for _, live in pairs(s.live) do unload(live) end
+    OFF.leave(s)
     for _, a in ipairs(s.keepers) do kill(a) end
     for _, l in ipairs(s.lampActors) do kill(l.actor) end
     kill(holder)
@@ -510,7 +626,7 @@ end
 local function start()
     local s = read()
     if not s then return end
-    st = { kinds = {}, keepers = {}, live = {}, on = {}, stamp = 0, carriers = 0, copies = 0, t0 = os.clock(), work = 0, instanced = {}, lampActors = {}, shellDone = false }
+    st = { kinds = {}, keepers = {}, leaving = {}, live = {}, on = {}, stamp = 0, carriers = 0, copies = 0, t0 = os.clock(), work = 0, instanced = {}, lampActors = {}, shellDone = false }
     for id in pairs(s.groups) do st.live[id] = { carriers = {}, actors = {}, lamps = {}, on = false, at = 1, copies = 0 } end
 end
 
@@ -530,6 +646,11 @@ local function kindOf(s, v)
             local m = nil
             if want and want >= 0 then m = obj(s.mats[want + 1]) if m then k.mats[slot] = m end end
             if not m then pcall(function() m = k.mesh:GetMaterial(slot) end) end
+            if not want and ok(m) then
+                local other = nil
+                pcall(function() other = OFF.aerial(m) end)
+                if other then m = other k.mats[slot] = other end
+            end
             if ok(m) then
                 local n = m:GetFName():ToString()
                 if st.instanced[n] == nil then
@@ -556,10 +677,11 @@ local function sprayable(c)
     if m then c:SetPhysMaterialOverride(m) end
 end
 
-local function actor(world, v, k)
+local function actor(world, g, v, k)
     local a = mine(world:SpawnActor(SMA, { X = v[2], Y = v[3], Z = v[4] }, { Pitch = v[5], Yaw = v[6], Roll = v[7] }))
     a:SetMobility(2)
     local c = a.StaticMeshComponent
+    if OFF.noShadow(g, k) then c:SetCastShadow(false) end
     OFF.fresh(k, "a piece")
     c:SetStaticMesh(k.mesh)
     if k.wall then pcall(sprayable, c) end
@@ -588,12 +710,13 @@ local function keep(world, k)
 end
 
 -- a copy goes into the carrier its group has for its kind (group 0: one per kind and 32 m square, so that the
--- engine can leave out what is not in view)
+-- engine can leave out what is not in view; of a kind there are few of, 64 m)
 local function instance(world, g, live, v, k, carrierClass)
     local ck, ox, oy = k.key, g.cx, g.cy
     if g.id == 0 then
-        local cx, cy = math.floor(v[2] / 3200), math.floor(v[3] / 3200)
-        ck, ox, oy = k.key .. "|" .. cx .. "|" .. cy, (cx + 0.5) * 3200, (cy + 0.5) * 3200
+        local square = (g.count and g.count[k.key] or 1e9) < 400 and 6400 or 3200
+        local cx, cy = math.floor(v[2] / square), math.floor(v[3] / square)
+        ck, ox, oy = k.key .. "|" .. cx .. "|" .. cy, (cx + 0.5) * square, (cy + 0.5) * square
     end
     local c = live.carriers[ck]
     if not c then
@@ -602,6 +725,7 @@ local function instance(world, g, live, v, k, carrierClass)
         if g.unseen then a:SetActorHiddenInGame(true) end
         local ism = a.InstancedStaticMesh
         ism:ClearInstances()
+        if OFF.noShadow(g, k) then ism:SetCastShadow(false) end
         OFF.fresh(k, "a carrier")
         ism:SetStaticMesh(k.mesh)
         if k.wall then pcall(sprayable, ism) end
@@ -720,7 +844,7 @@ local function build(world, s, g, live, carrierClass, t0, budget)
                 if k.inst and carrierClass then
                     instance(world, g, live, v, k, carrierClass)
                 else
-                    local a = actor(world, v, k)
+                    local a = actor(world, g, v, k)
                     if g.soft then a:SetActorEnableCollision(false) end
                     if g.unseen then a:SetActorHiddenInGame(true) end
                     live.actors[#live.actors + 1] = a
@@ -735,14 +859,16 @@ end
 local function lamps(world, at)
     if not PL then return end
     local near = {}
-    for _, live in pairs(st.live) do
-        if live.on then
+    local function of(live)
+        if live and live.on then
             for _, v in ipairs(live.lamps) do
                 local dx, dy, dz = v[1] - at.X, v[2] - at.Y, (v[3] - at.Z) * 3
                 near[#near + 1] = { d = dx * dx + dy * dy + dz * dz, v = v }
             end
         end
     end
+    of(st.live[0])
+    for id in pairs(st.on) do if id ~= 0 then of(st.live[id]) end end
     table.sort(near, function(a, b) return a.d < b.d end)
     local want = {}
     for i = 1, math.min(MAX_LAMPS, #near) do want[near[i].v] = true end
@@ -1230,6 +1356,8 @@ local function person(p, class, x, y, z, yaw)
         cm.bOrientRotationToMovement = false
         cm.bUseControllerDesiredRotation = false
     end)
+    -- (who is out of sight, behind the walls mostly, does not work out a pose: 2, only montages go on unseen)
+    pcall(function() npc.Mesh.VisibilityBasedAnimTickOption = 2 end)
     local addr = addressOf(npc)
     if folk.set and addr then folk.set[addr] = true end
     return npc, addr, ctl
@@ -1925,7 +2053,7 @@ local function isLocked(d)
 end
 
 local function doorStep(p, world, s)
-    if not s.doorGrid or s.nDoors == 0 or not st or not st.shellDone then return end
+    if not s.doorGrid or s.nDoors == 0 or not st or not (st.shellDone or st.homeDone) then return end
     local now = os.clock()
     lockedRead(now)
     clearRead(now)
@@ -2418,6 +2546,9 @@ local PORT = {
              "SM_Gladetree15_98" },
     land = { "Landscape_0.LandscapeComponent_29", "Landscape_0.LandscapeComponent_36",
              "Landscape_0.LandscapeHeightfieldCollisionComponent_36", "Landscape_0.LandscapeHeightfieldCollisionComponent_42" },
+    -- a loose concrete slab of the map that lies in the very same place as a tile of the big floor there: the two
+    -- flicker through each other, so the loose one goes this much down
+    twin = { name = "docksPlaneConcrete55", z = 100, by = 2 },
     -- the map's grass round the city that would hang in the air or grow through its street: instances of theCity's
     -- foliage parts, listed in city.grass (grass.py); each is checked to stand in the box before it goes
     grass = { box = { -60000, -8000, -40000, 40000 }, parts = nil },
@@ -2490,6 +2621,15 @@ PORT.levelLand = function(out)
             end)
             n = n + 1
         end
+    end
+    local twin = levelActor(PORT.twin.name)
+    if twin then
+        pcall(function()
+            local l = twin:K2_GetActorLocation()
+            if math.abs(l.Z - PORT.twin.z) > PORT.twin.by + 1 then return end
+            twin:SetMobility(2)
+            twin:K2_SetActorLocation({ X = l.X, Y = l.Y, Z = PORT.twin.z - (out and PORT.twin.by or 0) }, false, {}, true)
+        end)
     end
     local g = PORT.grass
     local moved = 0
@@ -2620,7 +2760,7 @@ local function portOn(world)
     end
     local t0 = os.clock()
     local ln, lg = PORT.levelLand(true)
-    port.landLook = os.clock() + 2
+    port.landLook, port.landFrom = os.clock() + 2, nil
     port.checkAt = os.clock() + 4
     log("the ways in: %d of the map's pieces changed, %d checkpoints, %d actors of the city file; the bank: %d ground pieces, %d grass out (%.0f ms)",
         n, posts, made, ln, lg, (os.clock() - t0) * 1000)
@@ -2629,7 +2769,10 @@ end
 -- a checkpoint looks at the game's state a moment after it appears; one that has not opened by itself is opened
 local function portStep()
     if port.on and port.landLook and os.clock() >= port.landLook then
-        port.landLook = os.clock() + 2
+        -- (every 2 s while a map that was loaded again may still be coming in, then seldom: the look asks the
+        -- engine for a piece by its name, which stalls a frame)
+        port.landFrom = port.landFrom or os.clock()
+        port.landLook = os.clock() + (os.clock() - port.landFrom < 120 and 2 or 20)
         local c = levelActor(PORT.land[1])
         local back = false
         if c then pcall(function() back = c:IsVisible() end) end
@@ -2690,7 +2833,7 @@ OFF.port = function()
         if a then pcall(function() a:SetActorHiddenInGame(false) a:SetActorEnableCollision(true) end) end
     end
     PORT.levelLand(false)
-    port.landLook = nil
+    port.landLook, port.landFrom = nil, nil
     for _, name in ipairs(PORT.open) do
         local a = openActor(name)
         if a then pcall(function() a:SetActorEnableCollision(true) end) end
@@ -2986,6 +3129,8 @@ function seen.catch.step(p)
     if dx * dx + dy * dy > 300 * 300 or at.Z > a.Z + 100 then
         c.anchor = { X = at.X, Y = at.Y, Z = at.Z }
         a = c.anchor
+        -- (put somewhere else by the save: what is round that place comes first now)
+        if st then st.looked, st.nearDone = 0, false end
         if not inBox(at, 300) then
             pcall(function() cm:SetMovementMode(1, 0) end)
             catch.on = nil
@@ -3000,11 +3145,97 @@ function seen.catch.step(p)
     pcall(function()
         floor = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"):LineTraceSingle(p, { X = a.X, Y = a.Y, Z = a.Z }, { X = a.X, Y = a.Y, Z = a.Z - 250 }, 0, false, {}, 0, hit, true, {}, {}, 0)
     end)
-    if (floor and now - c.t0 > 0.5) or now - c.t0 > catch.most then
+    if (floor and st and st.nearDone and now - c.t0 > 0.5) or now - c.t0 > catch.most then
         pcall(function() cm:SetMovementMode(1, 0) end)
         catch.on = nil
         log("let go after %.1f s (%s)", now - c.t0, floor and "a floor under the feet" or "waited long enough")
     end
+end
+
+-- Which group is to be built next round a place, and how near it counts (less is nearer; seen.HOME and less: what
+-- the player stands in and right beside). What has been left behind is taken out on the way.
+seen.HOME = 2000
+function seen.pick(s, at, t0)
+    local best, bestD = nil, 1e18
+    local stop = false
+    st.stamp = st.stamp + 1
+    local stamp = st.stamp
+    -- one group: taken out when the player has left it behind, a candidate for building when it is near and
+    -- not all in. Nobody should stand in a lane without walls while chairs are made for a room they cannot see.
+    local function look(g)
+        if stop or g.stamp == stamp then return end
+        g.stamp = stamp
+        local live = st.live[g.id]
+        local dx, dy, dz = g.cx - at.X, g.cy - at.Y, math.abs(g.cz - at.Z)
+        local d = math.sqrt(dx * dx + dy * dy)
+        local w = d + dz
+        local zfar = g.zfar
+        if g.rank == 1 then w = 900 + math.max(0, d - 2300) elseif g.rank == 3 then w = w + 300 elseif g.rank == 4 then w = w + 400 end
+        -- the floors and walls right over and under the player: in the world a level earlier than the rest and
+        -- before what is beside them, so that who comes up a flight has a ceiling there
+        if g.rank == 2 and d < (live.on and 2100 or 1700) then
+            zfar = zfar + 300
+            w = d + dz * 0.3
+        end
+        if live.on then
+            if d > g.far + 800 or dz > zfar + 100 then
+                unload(live)
+                st.on[g.id] = nil
+                st.lampsDirty = true
+                st.busy = true
+                if os.clock() - t0 > BUDGET then stop = true end
+            elseif live.at <= #g.lines and w < bestD then
+                best, bestD = g, w
+            end
+        elseif d < g.far and dz < zfar and w < bestD then
+            best, bestD = g, w
+        end
+    end
+    for _, g in ipairs(s.wide) do look(g) end
+    local bx, by, bz = math.floor(at.X / 1600) + 500, math.floor(at.Y / 1600) + 500, math.floor(at.Z / 300) + 500
+    for x = bx - 3, bx + 3 do
+        for y = by - 3, by + 3 do
+            for z = bz - 3, bz + 3 do
+                local list = s.near[x * 1000000 + y * 1000 + z]
+                if list then for k = 1, #list do look(list[k]) end end
+            end
+        end
+    end
+    -- what is in the world and now far from the player was not among those: it goes
+    for _, g in pairs(st.on) do look(g) end
+    return best, bestD
+end
+
+-- The outside of the city in the order it is built: the squares of 32 m nearest to the player first. Within a
+-- square the file's order stays (of two graffiti on one wall the later lies on top).
+function seen.nearFirst(g, at)
+    local squares, order = {}, {}
+    -- (and how many there are of every kind, by the name kindOf gives it)
+    local count = {}
+    for _, l in ipairs(g.lines) do
+        local mesh, x, y, rest = l:match("^(%S+)%s+(%S+)%s+(%S+)%s+%S+%s+%S+%s+%S+%s+%S+%s+%S+%s+%S+%s+%S+%s*(.*)$")
+        if mesh and tonumber(mesh) then
+            local wall, mats = rest:match("^(%S*)%s*(.-)%s*$")
+            local key = mesh .. (wall == "1" and "w" or "") .. (mats ~= "" and "," .. mats:gsub("%s+", ",") or "")
+            count[key] = (count[key] or 0) + 1
+        else
+            x, y = l:match("^%S+%s+(%S+)%s+(%S+)")
+        end
+        local cx, cy = math.floor((tonumber(x) or 0) / 3200), math.floor((tonumber(y) or 0) / 3200)
+        local k = cx * 10000 + cy
+        local q = squares[k]
+        if not q then
+            local dx, dy = (cx + 0.5) * 3200 - at.X, (cy + 0.5) * 3200 - at.Y
+            q = { d = dx * dx + dy * dy, k = k }
+            squares[k] = q
+            order[#order + 1] = q
+        end
+        q[#q + 1] = l
+    end
+    table.sort(order, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.k < b.k end)
+    local lines = {}
+    for _, q in ipairs(order) do for i = 1, #q do lines[#lines + 1] = q[i] end end
+    g.lines, g.count = lines, count
 end
 
 local function step()
@@ -3066,65 +3297,53 @@ local function step()
     SMA = SMA or StaticFindObject("/Script/Engine.StaticMeshActor")
     PL = PL or StaticFindObject("/Script/Engine.PointLight")
     local carrierClass = obj(CARRIER)
+    -- While the outside is still being built, what the player stands in comes before it: after a load inside the
+    -- city the room they woke up in is there within moments, and the rest of the city follows round it.
     local shell = s.groups[0]
-    if shell and not st.shellDone then
-        if build(world, s, shell, st.live[0], carrierClass, t0, BUDGET * 3) then
-            st.shellDone = true
-            tell("in")
-            if not port.on then portOn(world) end
-            log("the outside is in: %d pieces in %d carriers, %.2f s of work, %.1f s in all", st.copies, st.carriers, st.work + (os.clock() - t0), os.clock() - st.t0)
-        end
-    elseif st.busy or t0 - (st.looked or 0) > 0.25 then
+    local building = shell ~= nil and not st.shellDone
+    local at, best, bestD, near = nil, nil, 1e18, false
+    if st.busy or t0 - (st.looked or 0) > 0.25 then
+        at = focusPoint(t0) or p:K2_GetActorLocation()
         st.looked = t0
         st.busy = false
-        local at = focusPoint(t0) or p:K2_GetActorLocation()
-        local best, bestD = nil, 1e18
-        local stop = false
-        st.stamp = st.stamp + 1
-        local stamp = st.stamp
-        -- one group: taken out when the player has left it behind, a candidate for building when it is near and
-        -- not all in. Nobody should stand in a lane without walls while chairs are made for a room they cannot see.
-        local function look(g)
-            if stop or g.stamp == stamp then return end
-            g.stamp = stamp
-            local live = st.live[g.id]
-            local dx, dy, dz = g.cx - at.X, g.cy - at.Y, math.abs(g.cz - at.Z)
-            local d = math.sqrt(dx * dx + dy * dy)
-            local w = d + dz
-            local zfar = g.zfar
-            if g.rank == 1 then w = 900 + math.max(0, d - 2300) elseif g.rank == 3 then w = w + 300 elseif g.rank == 4 then w = w + 400 end
-            -- the floors and walls right over and under the player: in the world a level earlier than the rest and
-            -- before what is beside them, so that who comes up a flight has a ceiling there
-            if g.rank == 2 and d < (live.on and 2100 or 1700) then
-                zfar = zfar + 300
-                w = d + dz * 0.3
-            end
-            if live.on then
-                if d > g.far + 800 or dz > zfar + 100 then
-                    unload(live)
-                    st.on[g.id] = nil
-                    st.lampsDirty = true
-                    st.busy = true
-                    if os.clock() - t0 > BUDGET then stop = true end
-                elseif live.at <= #g.lines and w < bestD then
-                    best, bestD = g, w
-                end
-            elseif d < g.far and dz < zfar and w < bestD then
-                best, bestD = g, w
-            end
-        end
-        for _, g in ipairs(s.wide) do look(g) end
-        local bx, by, bz = math.floor(at.X / 1600) + 500, math.floor(at.Y / 1600) + 500, math.floor(at.Z / 300) + 500
-        for x = bx - 3, bx + 3 do
-            for y = by - 3, by + 3 do
-                for z = bz - 3, bz + 3 do
-                    local list = s.near[x * 1000000 + y * 1000 + z]
-                    if list then for k = 1, #list do look(list[k]) end end
+        st.inside = inBox(at, 300)
+        if not building or st.inside then best, bestD = seen.pick(s, at, t0) end
+        near = best ~= nil and bestD < seen.HOME
+        st.nearDone = not near
+    end
+    if building then
+        if not showing then clearRead(t0) end
+        if near then
+            st.busy = true
+            local till = os.clock() + (seen.catch.on and 0.08 or BUDGET * 2.5)
+            repeat
+                st.on[best.id] = best
+                build(world, s, best, st.live[best.id], carrierClass, os.clock(), till - os.clock())
+                best, bestD = seen.pick(s, at, t0)
+                near = best ~= nil and bestD < seen.HOME
+            until not near or os.clock() >= till
+        else
+            if st.nearDone and not st.homeDone then
+                st.homeDone = true
+                if st.inside and not showing then
+                    tell("home")
+                    log("what is round the player is in: %d pieces, %.1f s after the start", st.copies, os.clock() - st.t0)
                 end
             end
+            if st.live[0].at == 1 then seen.nearFirst(shell, at or focusPoint(t0) or p:K2_GetActorLocation()) end
+            if build(world, s, shell, st.live[0], carrierClass, os.clock(), BUDGET * 3) then
+                st.shellDone = true
+                tell("in")
+                if not port.on then portOn(world) end
+                log("the outside is in: %d pieces in %d carriers, %.2f s of work, %.1f s in all", st.copies, st.carriers, st.work + (os.clock() - t0), os.clock() - st.t0)
+            end
         end
-        -- what is in the world and now far from the player was not among those: it goes
-        for _, g in pairs(st.on) do look(g) end
+        if st.homeDone and t0 - (st.lampsAt or 0) > 1.0 then
+            st.lampsDirty = false
+            st.lampsAt = t0
+            lamps(world, at or focusPoint(t0) or p:K2_GetActorLocation())
+        end
+    elseif at then
         if best then
             st.busy = true
             st.on[best.id] = best
@@ -3143,6 +3362,7 @@ local function step()
     end
     st.work = st.work + (os.clock() - t0)
     c00 = took("building", c00)
+    OFF.leave(st, 0.0015)
     flicker(t0)
     if showing then return end
     guardStep(p, true)
@@ -3174,6 +3394,7 @@ local function step()
 end
 
 forget = function()
+    OBJ_AT[0] = nil
     local had = st ~= nil
     st = nil
     for k in pairs(cache) do cache[k] = nil end

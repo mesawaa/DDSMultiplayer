@@ -1,4 +1,4 @@
-DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.3-test1
+DDS1 CO-OP  -  Drug Dealer Simulator multiplayer mod  -  v0.20.3-test3
 ======================================================================
 
 A TEST BUILD: not a release. Everybody who plays together needs this zip.
@@ -8,7 +8,7 @@ a walled city south of the port (a second mod in this zip, KowloonCity).
 
 Windows only. You need Drug Dealer Simulator on Steam, and you and the host
 must be Steam friends. Up to four can play together. Everybody must have this
-same version (v0.20.3-test1); the mod refuses to connect different versions,
+same version (v0.20.3-test3); the mod refuses to connect different versions,
 and this one does not play with any other version, 0.20.2 included.
 
 
@@ -24,7 +24,7 @@ INSTALL
 5. Start the game from Steam.
 
 CHECK: the main menu now has a MULTIPLAYER entry below SETTINGS. Open it:
-the line under NOT IN A LOBBY starts with "Mod v0.20.3-test1".
+the line under NOT IN A LOBBY starts with "Mod v0.20.3-test3".
 
 Updating from an older version: same steps. The installer replaces the old mod
 and keeps the songs in the mod's Music folder and what you changed in MOD
@@ -45,10 +45,15 @@ on there and start the game again.
 
 NEW SINCE 0.20.2
 ----------------
-Less lag. In co-op the host no longer stops for a moment every second while
-the game's order, message and task lists are compared with the guests'
-(long saves had the worst of it), the mod's timers no longer all run in the
-same frame, and Kowloon City does less work while you are far from it.
+- A new hideout in the old harbor: the boat hall, $10,000, once you have 700
+  respect in each of Kowloon's three areas. Two garage doors, an upper level,
+  rails for UV lamps, a water tap, and room to grow.
+- Houses you buy are shared: what is built and renovated shows for everybody.
+- Much less lag, most of all after loading, in the Bends, in Kowloon and for
+  guests joining a world again.
+- A game saved inside Kowloon starts in a few seconds: your room is built
+  first.
+- The bushes of the Bends rustle when you walk through them.
 
 
 JOIN THE HOST

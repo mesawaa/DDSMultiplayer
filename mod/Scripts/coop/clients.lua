@@ -189,8 +189,10 @@ function Clients.repair(by)
                     if r.waiting then
                         local cm = Repl.singleton("contactsManager_C")
                         if cm then cm.charOrderPending[r.contact + 1] = false end
+                        Core.touched("contactsManager_C")
                     end
                 end)
+                Core.touched("salesManager_C")
                 track[r.c] = nil
                 if ok then
                     fixed = fixed + 1

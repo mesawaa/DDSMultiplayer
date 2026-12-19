@@ -7,8 +7,9 @@
 -- scarf jacket in colours of his own, tinted sports sunglasses, a few frames (coop/look.lua,
 -- `shop = "bends"` and `bends = true`). Every game builds its own copy; nothing is saved.
 --
--- The room: x 20414..21276, y 20080 (the street's wall, with the door) .. 20465 (the back
--- wall), floor at 110. The rack takes the back wall from x 20550 to 20850.
+-- The room: x 20414..21276, y 20080 (the street's wall, with the door) .. 20540 (the back
+-- wall; east of x 20900 it goes back to 20744), floor at 110. The rack takes the back wall
+-- from x 20550 to 20850, where the layout has a wardrobe and a drawer: those are hidden.
 
 local Core = require("core")
 local World = require("coop.world")
@@ -25,7 +26,7 @@ local BStore = { ID = "bends", NAME = "The store owner", TITLE = "GENERAL STORE"
 
 local FLOOR = 110
 local STAND = FLOOR + 88
-local WALL = 20465               -- the back wall, on the room's side
+local WALL = 20540               -- the back wall, on the room's side
 -- The rack: its two pieces stand at one end of it and reach 300 to the west; its boards are
 -- 6 to 38 in front of the wall, their tops at the heights below (as at Marco's).
 local RACK = { x = 20850, long = 300, back = WALL - 6, middle = WALL - 22, front = WALL - 38,
@@ -110,6 +111,29 @@ local function build(player)
         return a
     end
     local function later(fn) b.todo[#b.todo + 1] = fn end
+    -- the layout's wardrobe and drawer where the rack goes: out of sight, nothing to bump into
+    -- (found by a trace, which only meets what is there now; the layout may be Scout's or ours)
+    later(function()
+        local function meet(x0, y0, z0, x1, y1, z1)
+            local hit = {}
+            if Core.system():LineTraceSingle(player, { X = x0, Y = y0, Z = z0 }, { X = x1, Y = y1, Z = z1 }, 0, false, {}, 0, hit, true, {}, {}, 0) then
+                local a = hit.Actor:get()
+                if valid(a) and Core.alive(a) then return a end
+            end
+        end
+        local tries = { { 20750, 20300, FLOOR + 90, 20750, 20700, FLOOR + 90 }, { 20816, 20403, FLOOR + 120, 20816, 20403, FLOOR - 20 },
+            { 20790, 20380, FLOOR + 30, 20790, 20700, FLOOR + 30 } }
+        for _, t in ipairs(tries) do
+            local a = meet(table.unpack(t))
+            local m = ""
+            pcall(function() m = a.StaticMeshComponent.StaticMesh:GetFName():ToString() end)
+            if m == "closetBig01" or m == "SM_Classic_Commode_Drawer_2" then
+                a:SetActorHiddenInGame(true)
+                a:SetActorEnableCollision(false)
+                log("General store: the layout's %s is hidden", m)
+            end
+        end
+    end)
     -- the rack itself: the furniture shop's two pieces, turned to the room
     for _, it in ipairs({ { "storeRack01-300cm_bottom", FLOOR }, { "storeRack01-300cm_top", FLOOR + 150 } }) do
         later(function()

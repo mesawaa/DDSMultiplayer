@@ -3,7 +3,7 @@
 
 local Core = {}
 
-Core.VERSION = "0.20.3-test1"
+Core.VERSION = "0.20.3-test3"
 Core.config = require("config")
 Core.instance = nil      -- set from the command line (-ddsmp=NAME), nil normally
 Core.logFile = nil       -- extra log file, set once the ipc directory is known
@@ -232,6 +232,14 @@ local found = {}         -- class name -> { obj, owner = player address, at }
 local missing = {}       -- class name -> { owner, at } of the last search that found nothing
 local slowPlayer = nil   -- { obj, at } the character while another pawn is controlled
 local unsettledUntil = 0 -- a load is replacing the world's objects until then
+local classes = {}       -- class path -> { obj, owner, at } (Core.class)
+local hadPlayer = false
+-- Something kept (`c.at`: since when) may still be used. The player's address alone does not
+-- tell one world from the next: the new character can get the memory of the old one. So what
+-- was kept while a load was under way is asked for again when the load is over.
+local function fresh(c, now)
+    return (now >= unsettledUntil and c.at >= unsettledUntil) or now - c.at < 1
+end
 
 -- Objects that are never unloaded (class default objects of native classes, native classes).
 function Core.object(path)
@@ -248,8 +256,10 @@ end
 -- Everything under "/Script/" is native (classes, their default objects) and is never
 -- unloaded, but looking one up by path costs up to a few milliseconds, and building one
 -- screen does that dozens of times. Inside this mod such lookups are answered from memory
--- after the first time.
-local findObject = StaticFindObject
+-- after the first time. Everything else by its path: see quickfind.lua.
+local Quick = require("quickfind")
+Core.Quick = Quick
+local findObject = Quick.wrap(StaticFindObject)
 function StaticFindObject(path, ...)
     if type(path) == "string" and select("#", ...) == 0 and path:sub(1, 8) == "/Script/" then
         local o = persistent[path]
@@ -337,6 +347,8 @@ local classPath = {
     playerCharacterBP_C = "/Game/Player/playerCharacterBP.playerCharacterBP_C",
     statisticsManager_C = "/Game/Interactive/statisticsManager.statisticsManager_C",
     mainComputer_C = "/Game/Interactive/mainComputer.mainComputer_C",
+    noisyNeighbourBP_C = "/Game/Audio/AudioBlueprints/noisyNeighbourBP.noisyNeighbourBP_C",
+    appartmentManager_C = "/Game/AppartmentSystem/appartmentManager.appartmentManager_C",
     questManager_C = "/Game/WorldControlers/questManager.questManager_C",
     salesManager_C = "/Game/WorldControlers/salesManager.salesManager_C",
     policeManager_C = "/Game/WorldControlers/policeManager.policeManager_C",
@@ -418,8 +430,7 @@ gameViewport = function()
 end
 Core.viewport = gameViewport
 
--- The player's character, or nil at the main menu.
-function Core.player()
+local function findPlayer()
     local vp, gs = gameViewport(), Core.statics()
     local controlled = 0
     if vp and gs then
@@ -428,7 +439,7 @@ function Core.player()
             local okc, name = pcall(function() return pawn:GetClass():GetFName():ToString() end)
             if okc and name == PLAYER_CLASS then
                 slowPlayer = nil
-                if Core.alive(pawn) then return pawn end
+                if Core.alive(pawn) then hadPlayer = true return pawn end
                 return nil
             end
             controlled = pawn:GetAddress()
@@ -445,13 +456,49 @@ function Core.player()
     end
     local obj = search(PLAYER_CLASS)
     slowPlayer = { obj = obj, at = now, controlled = controlled }
+    if obj then
+        hadPlayer = true
+    elseif hadPlayer then
+        -- (the world is gone: nothing of it is kept for the next one)
+        hadPlayer = false
+        found, classes = {}, {}
+        Core.epoch = Core.epoch + 1
+    end
     return obj
+end
+
+-- The player's character, or nil at the main menu. Within one tick the answer is kept (a
+-- dozen parts ask in every tick); a hook, which can come in the middle of one, asks anew.
+local memo = { on = false, set = false, obj = nil }
+function Core.player()
+    if memo.on and memo.set then
+        local p = memo.obj
+        if p == nil then return nil end
+        local ok, dying = pcall(function() return p.bActorIsBeingDestroyed end)
+        if ok and dying ~= true then return p end
+        memo.set = false
+    end
+    local p = findPlayer()
+    if memo.on then memo.set, memo.obj, memo.at = true, p, nil end
+    return p
+end
+
+-- Where the player stands; within one tick asked once.
+function Core.playerAt(player)
+    if memo.on and memo.set and memo.obj == player and memo.at then return memo.at end
+    local l = player:K2_GetActorLocation()
+    local at = { X = l.X, Y = l.Y, Z = l.Z }
+    if memo.on and memo.set and memo.obj == player then memo.at = at end
+    return at
 end
 
 -- Forgets what was looked up; for `seconds` afterwards results are trusted for one second
 -- only (a load destroys the managers and creates new ones a few seconds later).
+Core.epoch = 0          -- goes up when a world ends or a load begins
 function Core.flush(seconds)
-    found, missing, slowPlayer = {}, {}, nil
+    Core.epoch = Core.epoch + 1
+    found, missing, classes, slowPlayer = {}, {}, {}, nil
+    memo.set = false
     if seconds then unsettledUntil = os.clock() + seconds end
 end
 
@@ -462,8 +509,7 @@ function Core.find(className)
     local owner = player and player:GetAddress() or 0
     local c = found[className]
     if c and c.owner == owner then
-        local fresh = (owner ~= 0 and now >= unsettledUntil) or now - c.at < 1
-        if fresh and Core.alive(c.obj) then return c.obj end
+        if (owner ~= 0 or now - c.at < 1) and fresh(c, now) and Core.alive(c.obj) then return c.obj end
         found[className] = nil
     end
     local m = missing[className]
@@ -479,27 +525,35 @@ end
 
 -- A Blueprint class object, kept for as long as the same player character exists (its
 -- class stays loaded while the world that uses it is).
-local classes = {}
-
 function Core.class(path)
     local player = Core.player()
     local owner = player and player:GetAddress() or 0
     local c = classes[path]
-    if c and c.owner == owner and owner ~= 0 and c.obj:IsValid() then return c.obj end
+    local now = os.clock()
+    if c and c.owner == owner and owner ~= 0 and fresh(c, now) and c.obj:IsValid() then return c.obj end
     local obj = StaticFindObject(path)
     if not Core.valid(obj) then
         classes[path] = nil
         return nil
     end
-    classes[path] = { obj = obj, owner = owner }
+    classes[path] = { obj = obj, owner = owner, at = now }
     return obj
 end
 
 -- Every living actor of a class (and its subclasses), asked from the engine's own list of
 -- the world's actors: a fraction of a millisecond where FindAllOf takes 40. Returns nil
 -- when that is not possible (the caller then falls back to FindAllOf).
+local unfound = {}              -- class path -> when it was last not in memory
 function Core.actors(path)
     local class, gs, vp = Core.class(path), Core.statics(), gameViewport()
+    -- (a class that is not in memory has no actors; the caller's own search is left to it once
+    -- a minute, for a class the game's other engine version keeps elsewhere)
+    if not class and gs and vp and Quick.state == "on" then
+        local now = os.clock()
+        if now - (unfound[path] or -100) < 60 then return {} end
+        unfound[path] = now
+        return nil
+    end
     if not class or not gs or not vp then return nil end
     local out = {}
     local ok = pcall(function() gs:GetAllActorsOfClass(vp, class, out) end)
@@ -557,6 +611,12 @@ end
 -- Without a word in config.lua a feature is off, the ones of SWITCH_ON are on. ALWAYS: what
 -- has left the list and is part of the mod now (a word left in config.lua does nothing).
 Core.SWITCH_ON = { DeliveryList = true, ClientMarks = true, AutoMark = true, DanceFloor = true, KowloonLocator = true, AreaSounds = true }
+-- A mod file that changes a manager of the game itself (not through one of the game's own
+-- functions) says so here, so that the co-op sync reads that manager soon (coop/sync.lua).
+function Core.touched(className)
+    if Core.onTouch then pcall(Core.onTouch, className) end
+end
+
 Core.ALWAYS = { UseWithF = true, PlayerStacking = true }
 function Core.switchDefault(feature) return Core.SWITCH_ON[feature] == true end
 function Core.experimental(feature)
@@ -580,7 +640,50 @@ Core.Hooks = Hooks
 -- list of paths: the first function that exists is hooked (the game's UE 4.27 build renamed
 -- some of its Blueprint functions, "renderContacts" became "Render Contacts").
 function Hooks.add(path, fn, onRegistered)
-    Hooks.list[#Hooks.list + 1] = { path = path, fn = fn, onRegistered = onRegistered }
+    Hooks.list[#Hooks.list + 1] = { path = path, fn = fn, onRegistered = onRegistered, n = #Hooks.list + 1 }
+end
+
+-- UE4SS keeps a hook by the names of its function, class and package: one made stands when the
+-- class is loaded again with another world. Registering takes six to ten milliseconds, so a
+-- function is registered once for as long as the game runs, for every part of the mod that
+-- wants it, and those are called one after the other in the order they were added.
+local regs = {}                 -- exact path -> { list = hooks }
+Hooks.regs = regs
+local function join(h, path)
+    local r = regs[path]
+    if not r then
+        r = { list = {}, calls = 0 }
+        local ok, e = pcall(RegisterHook, path, function(...)
+            r.calls = r.calls + 1
+            local list = r.list         -- (never changed in place: another one takes its place)
+            local was, onRun = Core.running, Core.onRun
+            for i = 1, #list do
+                local x = list[i]
+                Core.running = x.fn
+                memo.set = false
+                if onRun then onRun(x.fn) end
+                local good, err = xpcall(x.fn, debug.traceback, ...)
+                if not good then Core.log("Hook error in %s: %s", path, tostring(err)) end
+            end
+            Core.running = was
+            memo.set = false
+            if onRun then onRun(was) end
+        end, function() end)
+        if not ok then return false, e end
+        regs[path] = r
+    end
+    local list, put = {}, false
+    for _, x in ipairs(r.list) do
+        if x == h then return true end
+        if not put and x.n > h.n then
+            list[#list + 1] = h
+            put = true
+        end
+        list[#list + 1] = x
+    end
+    if not put then list[#list + 1] = h end
+    r.list = list
+    return true
 end
 
 local function ensureOne(h)
@@ -596,30 +699,17 @@ local function ensureOne(h)
     if not Core.valid(fn) then return end
     local addr = fn:GetAddress()
     if h.addr == addr then return end
-    -- the registration made for the function object of an earlier world goes first
-    if h.pre ~= nil and UnregisterHook then pcall(UnregisterHook, h.at or path, h.pre, h.post) end
-    h.pre, h.post, h.at = nil, nil, path
-    h.gen = (h.gen or 0) + 1
-    local gen = h.gen
-    local callback = function(...)
-        if h.gen ~= gen then return end
-        local was = Core.running
-        Core.running = h.fn
-        local onRun = Core.onRun
-        if onRun then onRun(h.fn) end
-        local ok, e = xpcall(h.fn, debug.traceback, ...)
-        Core.running = was
-        if onRun then onRun(was) end
-        if not ok then Core.log("Hook error in %s: %s", path, tostring(e)) end
-    end
-    local ok, pre, post = pcall(RegisterHook, path, callback, function() end)
+    -- (the path as the engine writes it: names are the same to it in capitals and small
+    -- letters, the registering asks for the exact letters)
+    local okName, exact = pcall(function() return fn:GetFullName():match("^%S+ (.+)$") end)
+    if okName and exact and #exact == #path then path = exact end
+    local ok, e = join(h, path)
     if ok then
-        h.addr = addr
-        if type(pre) == "number" then h.pre, h.post = pre, post end
+        h.addr, h.at, h.class = addr, path, path:match("^(.-):")
         if h.onRegistered then pcall(h.onRegistered) end
         Core.vlog("Hooked %s", path)
     else
-        Core.log("Could not hook %s: %s", path, tostring(pre))
+        Core.log("Could not hook %s: %s", path, tostring(e))
     end
 end
 
@@ -640,8 +730,75 @@ end
 
 -- Looking a function up costs several milliseconds, so only a few hooks are looked at per
 -- call: every hook twice over after the world has changed (classes are loaded again then),
--- otherwise one of the hooks that could not be registered yet.
+-- otherwise one of the hooks that could not be registered yet. A class is looked at through
+-- one of its registered functions: when that one is still the same object, the class was not
+-- loaded again and every other hook of it still stands (hundreds of hooks are in some forty
+-- classes: one lookup each, not one per hook).
+-- The first time over comes in the moments after a world has started, while the game is
+-- still bringing the world in and nobody plays yet: `QUICK.each` seconds of lookups per call
+-- for `QUICK.span` seconds, so the hooks stand when play begins. The second time over is one
+-- lookup a second: each is a short stall, and four a second for minutes were felt.
 local cursor, round, lastOwner, lastWaiting = 0, 0, nil, 0
+local QUICK = { each = 0.05, span = 15, till = 0, calls = 0, again = 8, secondAt = 0 }
+local classState = {}           -- class path -> "same" / "changed" / "absent", for this round
+
+local function classOf(h)
+    if h.class then return h.class end
+    local first = type(h.path) == "table" and h.path[1] or h.path
+    return type(first) == "string" and first:match("^(.-):") or nil
+end
+
+-- One hook of a round looked at; gives how many lookups it took.
+local function nextOne(n)
+    local lookups = 0
+    cursor = cursor % n + 1
+    round = round - 1
+    local h = Hooks.list[cursor]
+    local class = classOf(h)
+    local state = class and classState[class]
+    if h.addr and class and state == nil then
+        -- this hook stands for its class
+        local fn = StaticFindObject(h.at)
+        lookups = lookups + 1
+        if Core.valid(fn) and fn:GetAddress() == h.addr then
+            classState[class] = "same"
+        else
+            classState[class] = "changed"
+            ensureOne(h)
+            lookups = lookups + 1
+        end
+    elseif h.addr and state == "same" then
+        -- (still hooked: nothing to look up)
+    elseif not h.addr and state == "absent" then
+        -- (its class is not in the world: asked for again later)
+    else
+        ensureOne(h)
+        lookups = lookups + 1
+        if not h.addr and class and state == nil then
+            if not Core.valid(StaticFindObject(class)) then classState[class] = "absent" end
+            lookups = lookups + 1
+        end
+    end
+    return lookups
+end
+
+-- With the quick lookups (quickfind.lua) only the registering takes time, six to ten
+-- milliseconds a function (and only the first time in a game): one a tick, so that no frame waits for more. The second time over
+-- begins a few seconds after the first.
+function Hooks.step()
+    local n = #Hooks.list
+    if n == 0 or round <= 0 or Quick.state ~= "on" then return end
+    local t0 = os.clock()
+    if round > n then
+        while round > n and os.clock() - t0 < 0.003 do nextOne(n) end
+        if round == n then QUICK.secondAt = t0 + QUICK.again end
+    elseif t0 >= QUICK.secondAt then
+        if round == n then classState = {} end
+        while round > 0 and os.clock() - t0 < 0.002 do nextOne(n) end
+    end
+end
+
+function Hooks.busy() return Quick.state == "on" and round > #Hooks.list end
 
 function Hooks.ensure()
     local n = #Hooks.list
@@ -651,13 +808,23 @@ function Hooks.ensure()
     if owner ~= lastOwner then
         lastOwner = owner
         round = n * 2
+        classState = {}
+        QUICK.till = os.clock() + QUICK.span
         for _, h in ipairs(Hooks.list) do h.absent = nil end
     end
+    if round > 0 and Quick.state == "on" then return end      -- (a little every tick: Hooks.step)
     if round > 0 then
-        for _ = 1, math.min(2, round) do
-            cursor = cursor % n + 1
-            round = round - 1
-            ensureOne(Hooks.list[cursor])
+        if round == n then classState = {} end      -- (the second time over looks again)
+        local lookups = 0
+        local t0 = os.clock()
+        local first = round > n
+        local quick = first and t0 < QUICK.till
+        if not first then
+            QUICK.calls = QUICK.calls + 1
+            if QUICK.calls % 4 ~= 0 then return end
+        end
+        while round > 0 and ((quick and round > n and os.clock() - t0 < QUICK.each) or (not quick and lookups < (first and 2 or 1))) do
+            lookups = lookups + nextOne(n)
         end
         return
     end
@@ -667,7 +834,7 @@ function Hooks.ensure()
     -- other engine version) is not asked for again in this world; one whose class is not
     -- loaded yet is asked for by its class, one hook at a time and seldom.
     local now = os.clock()
-    if now - lastWaiting < 8 then return end
+    if now - lastWaiting < (Quick.state == "on" and 1 or 8) then return end
     lastWaiting = now
     for _ = 1, n do
         cursor = cursor % n + 1
@@ -706,9 +873,15 @@ end
 
 local lastTick = os.clock()
 
+local places = setmetatable({}, { __mode = "k" })
 function Core.where(fn)
-    local i = debug.getinfo(fn, "S")
-    return (i.short_src:match("[^/\\]+$") or "?") .. ":" .. tostring(i.linedefined)
+    local w = places[fn]
+    if not w then
+        local i = debug.getinfo(fn, "S")
+        w = (i.short_src:match("[^/\\]+$") or "?") .. ":" .. tostring(i.linedefined)
+        places[fn] = w
+    end
+    return w
 end
 
 function Core.runTick()
@@ -717,31 +890,45 @@ function Core.runTick()
     lastTick = now
     local profiling = Core.profile ~= nil
     local onRun = Core.onRun
+    memo.on, memo.set = true, false
     for _, fn in ipairs(tickers) do
         local a = profiling and os.clock()
         Core.running = fn
         if onRun then onRun(fn) end
         local ok, e = xpcall(fn, debug.traceback, dt)
         Core.running = nil
-        if a then Core.mark("tick " .. Core.where(fn), os.clock() - a) end
+        if a then
+            a = os.clock() - a
+            Core.mark("tick " .. Core.where(fn), a)
+        end
         if not ok then Core.log("Tick error: %s", tostring(e)) end
     end
     if profiling then Core.mark("WHOLE TICK (tickers)", os.clock() - now) end
+    memo.set = false
     local i = 1
     while i <= #timers do
         local t = timers[i]
-        if now >= t.at then
+        -- (a frame that has given the mod six milliseconds already: what comes every half
+        -- second or seldomer waits for the next tick, four ticks at most)
+        if now >= t.at and t.interval and t.interval >= 0.5 and (t.late or 0) < 4 and os.clock() - now > 0.006 then
+            t.late = (t.late or 0) + 1
+        elseif now >= t.at then
+            t.late = nil
             if t.interval then t.at = now + t.interval else table.remove(timers, i) i = i - 1 end
             local a = profiling and os.clock()
             Core.running = t.fn
             if onRun then onRun(t.fn) end
             local ok, e = xpcall(t.fn, debug.traceback)
             Core.running = nil
-            if a then Core.mark((t.interval and "every " or "after ") .. Core.where(t.fn), os.clock() - a) end
+            if a then
+                a = os.clock() - a
+                Core.mark((t.interval and "every " or "after ") .. Core.where(t.fn), a)
+            end
             if not ok then Core.log("Timer error: %s", tostring(e)) end
         end
         i = i + 1
     end
+    memo.on, memo.set, memo.obj = false, false, nil
     if onRun then onRun(nil) end
 end
 

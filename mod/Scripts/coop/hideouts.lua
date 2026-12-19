@@ -187,6 +187,8 @@ local function paint(w, id)
     if math.abs(w.RenderOpacity - faint) > 0.01 then w:SetRenderOpacity(faint) end
 end
 
+local icons, iconsAt = {}, 0      -- widget address -> its hideout, or false
+
 local function theMap() return Core.widgetsNamed("worldMapWidget_C", true)[1] end
 
 -- How far the map has been pulled: a drag moves it, a click does not.
@@ -204,19 +206,27 @@ Core.onTick(function()
     local open = false
     pcall(function() open = World.player().mapOpen == true end)
     if not open then
-        press, over, entered = nil, nil, nil
+        press, over, entered, icons = nil, nil, nil, {}
         return
     end
     local map = theMap()
     if not valid(map) then return end
     local now = nil
+    local clock = os.clock()
+    if clock >= iconsAt then icons, iconsAt = {}, clock + 0.5 end
     -- (every marker widget on screen: the map's own list does not always hold the ones it shows)
     for _, w in ipairs(Core.widgetsNamed("worldMapUI_Marker_C", true)) do
         pcall(function()
             if valid(w) and w.isCustom ~= true and w:IsVisible() then
-                local id = hideoutOf(map, w)
+                -- (which hideout an icon is, and its colour: twice a second; the mouse every time)
+                local address = w:GetAddress()
+                local id = icons[address]
+                if id == nil then
+                    id = hideoutOf(map, w) or false
+                    icons[address] = id
+                    if id then paint(w, id) end
+                end
                 if id then
-                    paint(w, id)
                     if not now and (w:IsHovered() or (valid(w.icon) and w.icon:IsHovered())) then now = id end
                 end
             end

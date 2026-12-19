@@ -37,7 +37,7 @@ local OUTFITS = {
     { id = "jacket_b", name = "Yellow jacket", body = "SK_ma_casual_jacket_01_b", price = 800 },
     { id = "jacket_ad", name = "Dark jacket", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_dark", price = 800 },
     { id = "jacket_bk", name = "Black jacket", body = "SK_ma_casual_jacket_01_b#MI_casual_jacket_equipmentGuy", price = 1000 },
-    -- (the Bends' general store, coop/bstore.lua: `shop = "bends"` is sold there alone, `bends = true` there as well)
+    -- (the Bends' general store, coop/bstore.lua: `shop = "bends"` and `bends = true` are sold there; the second at Marco's too when the Bends are switched off)
     { id = "jacket_sg", shop = "bends", name = "Blue-grey jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_bluegrey", price = 900 },
     { id = "jacket_sr", shop = "bends", name = "Red jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_red", price = 900 },
     { id = "jacket_sc", shop = "bends", name = "Cream jacket, scarf", body = "SK_ma_casual_jacket_01_a#MI_casual_jacket_01_cream", price = 900 },
@@ -1527,6 +1527,8 @@ local function shopItems()
     local bends = not mine and Look.store ~= nil and Look.store.ID == "bends"
     local function here(it)
         if bends then return it.shop == "bends" or it.bends == true end
+        -- (what is marked for the Bends is theirs alone while the Bends are in the world)
+        if it.bends == true and Core.expansion("Bends") then return false end
         return it.shop ~= "bends" and formal == (it.shop == "formal")
     end
     if shopTab == "all" or shopTab == "outfits" then

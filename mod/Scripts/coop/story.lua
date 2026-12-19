@@ -363,7 +363,7 @@ end
 
 local function splitTable(q)
     local out = {}
-    local texts = Repl.export(q, TABLE_ARRAYS)
+    local texts = Repl.export(q, TABLE_ARRAYS, true)
     for _, name in ipairs(TABLE_ARRAYS) do out[name] = Repl.splitArray(texts[name] or "()") end
     return out
 end
@@ -463,7 +463,7 @@ local function appendTasks(q, list)
 end
 
 local function tagRow(q, id)
-    local e = Repl.splitArray(Repl.export(q, { "taskDecriptions" }).taskDecriptions or "()")
+    local e = Repl.splitArray(Repl.export(q, { "taskDecriptions" }, true).taskDecriptions or "()")
     local text = e[id + 1]
     if not text or text:sub(-1) ~= '"' or text:sub(-#TAG - 1, -2) == TAG then return end
     e[id + 1] = text:sub(1, -2) .. TAG .. '"'
@@ -1367,6 +1367,7 @@ function Story.reload(id, expectName)
             end)
         end
         pcall(function() Repl.singleton("mainComputer_C").bankAvailable = true end)
+        Core.touched("mainComputer_C")
         done[#done + 1] = n .. " ATM(s) switched on"
     end
     -- the step's marker on the map and the compass

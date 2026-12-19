@@ -80,6 +80,11 @@ local function sales() return Repl.singleton("salesManager_C") end
 local function computer() return Repl.singleton("mainComputer_C") end
 
 local function get(obj, name)
+    return Repl.splitArray(Repl.export(obj, { name }, true)[name] or "()")
+end
+
+-- The same for lists that are only looked at: what was read of them before is taken as it is.
+local function look(obj, name)
     return Repl.splitArray(Repl.export(obj, { name })[name] or "()")
 end
 
@@ -105,7 +110,10 @@ end
 -- The length of every order list (in a world played for long they are not all the same).
 local function lengths(s)
     local out = {}
-    for _, name in ipairs(ORDER) do out[name] = #get(s, name) end
+    for _, name in ipairs(ORDER) do 
+        local ok, n = pcall(function() return s[name]:GetArrayNum() end)
+        out[name] = ok and n or #get(s, name)
+    end
     return out
 end
 local lastLens = nil        -- lengths() as they were before the newest order
@@ -383,11 +391,11 @@ local function tend()
     -- like the game, which lets ten seconds pass before the first client writes
     if now - needSince < 8 or now < issueAt then return end
 
-    local drugIds, drugs = get(c, "drugsAvailableIDs"), get(c, "drugsAvailable")
+    local drugIds, drugs = look(c, "drugsAvailableIDs"), look(c, "drugsAvailable")
     local index = {}
     for i, id in ipairs(drugIds) do index[bare(id)] = i - 1 end
-    local ids, closed, accepted = get(s, "orderListClientID"), get(s, "orderListClosed"), get(s, "orderListAccepted")
-    local ordered, grams, newest = get(s, "orderListDrugOrdered"), get(s, "orderListDrugQuantity"), get(s, "clientsNewestOrderID")
+    local ids, closed, accepted = look(s, "orderListClientID"), look(s, "orderListClosed"), look(s, "orderListAccepted")
+    local ordered, grams, newest = look(s, "orderListDrugOrdered"), look(s, "orderListDrugQuantity"), look(s, "clientsNewestOrderID")
     -- open orders that can still be answered or are being delivered, by piece
     local have = {}
     for i = 1, #ids do

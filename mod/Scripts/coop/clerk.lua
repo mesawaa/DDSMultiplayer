@@ -272,6 +272,40 @@ end)
 
 Clerk.wanted = function() return World.active end    -- replaced by the clothes module
 
+-- The shop's owner without his furniture shop (a save can hold him so: his talk then opens
+-- an empty trade): he gets the shop's actor again, and his place before it when he stands
+-- off it. `SEAT`: where he sits, from the shop's actor.
+local SEAT = { x = 15, y = -20, z = 62, off = 20 }
+local mended = nil       -- the owner last seen with his shop (his address)
+local function mendOwner()
+    for _, npc in ipairs(Core.actors("/Game/Skeletal/NPC/ShopOwners/RonFurnitureShop/npcDonaldMcKensey.npcDonaldMcKensey_C") or {}) do
+        if Core.alive(npc) then
+            local address = npc:GetAddress()
+            local has = false
+            pcall(function() has = valid(npc.eqShopReference) end)
+            if has then
+                mended = address
+            else
+                for _, shop in ipairs(Core.actors("/Game/GUI/EquipmentShopping/equipmentShopFurniture.equipmentShopFurniture_C") or {}) do
+                    local mine = false
+                    pcall(function() mine = Core.alive(shop) and shop.ShopID:ToString() == "EQ-SHOP-DONALD" end)
+                    if mine then
+                        npc.eqShopReference = shop
+                        local l, at = shop:K2_GetActorLocation(), npc:K2_GetActorLocation()
+                        local x, y = l.X + SEAT.x, l.Y + SEAT.y
+                        if (at.X - x) ^ 2 + (at.Y - y) ^ 2 > SEAT.off * SEAT.off then
+                            pcall(function() npc:K2_SetActorLocation({ X = x, Y = y, Z = l.Z + SEAT.z }, false, {}, true) end)
+                        end
+                        if mended ~= address then log("Clothes corner: the furniture shop's owner has his shop again") end
+                        mended = address
+                        break
+                    end
+                end
+            end
+        end
+    end
+end
+
 Core.every(1, function()
     if not live() then return end
     local player = World.player()
@@ -282,6 +316,7 @@ Core.every(1, function()
     if built and built.owner ~= player:GetAddress() then built = nil end      -- another world: its actors are gone
     local l = player:K2_GetActorLocation()
     local far = (l.X - SPOT.x) ^ 2 + (l.Y - SPOT.y) ^ 2 > BUILD_RANGE * BUILD_RANGE
+    if not far then pcall(mendOwner) end
     if built and (far or not valid(built.fig and built.fig.body)) then
         clear()
     elseif not built and not far then
