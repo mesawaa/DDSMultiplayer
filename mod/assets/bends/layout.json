@@ -6621,5 +6621,6 @@
 {"kind":"actor","x":29288,"y":16800,"z":405,"pitch":0,"yaw":0,"roll":0,"sx":1,"sy":1,"sz":1,"solid":false,"cls":"/Game/Interactive/appartmentLight.appartmentLight_C","name":"mxLamp4_4"},
 {"kind":"actor","x":29459.5,"y":16885,"z":235,"pitch":0,"yaw":90,"roll":0,"sx":1,"sy":1,"sz":1,"solid":false,"cls":"/Game/StaticMeshes/BuildingsModular/Interior/wallSwitchLightBP.wallSwitchLightBP_C","props":{"lightRef":{"ref":"mxLamp4_4"},"double":false},"name":"mxSwitch4_4","call":["resetMe"]},
 {"kind":"mesh","mesh":"/Game/StaticMeshes/Doors/garageDoor3mFrame.garageDoor3mFrame","x":29800,"y":16641,"z":100,"pitch":0,"yaw":-90,"roll":0,"sx":1,"sy":1,"sz":1,"solid":true},
-{"kind":"mesh","mesh":"/Engine/BasicShapes/Cube.Cube","x":30077,"y":17131,"z":407.8,"pitch":0,"yaw":0,"roll":0,"sx":0.08,"sy":9.8,"sz":0.06,"solid":false,"mats":["/Game/StaticMeshes/BuildingsModular/modularCeilingMat.modularCeilingMat"],"name":"mxN4ceilStrip"}
+{"kind":"mesh","mesh":"/Engine/BasicShapes/Cube.Cube","x":30077,"y":17131,"z":407.8,"pitch":0,"yaw":0,"roll":0,"sx":0.08,"sy":9.8,"sz":0.06,"solid":false,"mats":["/Game/StaticMeshes/BuildingsModular/modularCeilingMat.modularCeilingMat"],"name":"mxN4ceilStrip"},
+{"kind":"mesh","mesh":"/Engine/BasicShapes/Cube.Cube","x":24520,"y":14900,"z":750,"pitch":0,"yaw":0,"roll":0,"sx":0.2,"sy":20,"sz":13,"solid":true,"hidden":true,"name":"canalNoJump"}
 ]}
